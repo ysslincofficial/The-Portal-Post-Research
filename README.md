@@ -73,3 +73,7 @@ Some report data is retrieved dynamically from Statistics Canada and DBnomics. N
 ## Author
 
 Caleb Clarke — Your Sweet Spot Life (YSS)
+
+## License and source terms
+
+No repository-wide license has been declared for these reports. Do not assume that the analysis, text, or rendered reports may be reused or redistributed without permission from their rights holders. External datasets, packages, and other referenced material remain subject to their own terms. The MIT licenses for S.T.A.R.Tbox and Hydro Lodge do not apply to this repository.
