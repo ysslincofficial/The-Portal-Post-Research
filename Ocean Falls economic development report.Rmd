@@ -1,0 +1,624 @@
+---
+title: "YSS Ocean Falls Development Report (2024)"
+author: ""
+output: html_document
+runtime: shiny
+---
+
+```{r setup, include=FALSE}
+
+#install.packages("ggplot2")
+#install.packages("dplyr")
+#install.packages("tidyr")
+#install.packages("shiny")
+#install.packages("plotly")
+
+library("ggplot2")
+library("dplyr")
+library("tidyr")
+library("ggthemes")
+library("shiny")
+library("plotly")
+library("lubridate")
+```
+
+### Economic development history and overview of "the Rain People" and their city Ocean Falls
+
+
+#### By Caleb Clarke
+
+
+![](/Users/usuari/Documents/Riipen YSS Supply Chain Project/Ocean falls/The rain people ocean falls sign.jpeg)
+
+<u>***Introduction.***</u> Ocean Falls, British Columbia, presents a poignant case study in the rise and fall of industrial towns. Nestled on the rugged coast of British Columbia, Ocean Falls was once a bustling hub of economic activity driven by its pulp and paper industry. However, several factors contributed to its decline and eventual failure as a city.
+
+Ocean Falls was once home to one of the biggest paper and pulp mills in Canada, attracting a bustling population of over 5000 residents at its peak. During that time, the Ocean Falls community boasted its own school system, an orchestra, a musical and dramatic society, a hospital, and one of the province’s largest hotels. It's swimming pool facilitated several Olympians, with seven, notably local Ralph Hutton, competing at multiple Olympic Games between 1948 until the 1968. The closing of the mill ended all that with most of the townsfolk leaving to begin new lives. The mill operated for roughly 70 years before permanently shutting in 1980.
+
+Characterized by one of the highest rainfall levels in Canada – about 4,390mm annually, Ocean Falls is sometimes referred to as the “Land of the Rain People.” The Heiltsuk (helts-uk) First Nations people have inhabited the coastal region surrounding Ocean Falls for more than 9,000 years. Remote in nature, today the town is only accessible by private boat, B.C. Ferries, or waterplane.  It is situated around a waterfall from Link Lake straight into the head of Cousins Inlet, nearby towns include Bella Bella to its west and Bella Coola to the east.
+
+```{r, echo=FALSE}
+
+OF_months <- c(01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12)
+OF_avg_rainfall <- c(397.9951, 347.9190, 351.0242, 309.2794, 219.1317, 191.4714, 168.0937, 220.3444, 348.9556, 590.2770, 506.6233, 515.0246)
+OF_avg_temperature <- c(0.9548387, 2.3306452, 4.0688525, 6.8344262, 10.5491803, 13.6770492, 15.7883333, 16.4193548, 14.0333333, 9.3887097, 4.8098361, 2.2406780)
+
+OF_monthly_rainfall_temp_1924_1986 <- data.frame(Month = OF_months, avg_rainfall = OF_avg_rainfall, avg_temperature = OF_avg_temperature)
+
+ggplot(OF_monthly_rainfall_temp_1924_1986, aes(x = Month)) +
+  geom_bar(aes(y = avg_rainfall), stat = "identity", fill = "#3399CC", 
+           alpha = 0.5) +
+  geom_line(aes(y = avg_temperature * 20), color = "#FFCC33") +
+  scale_y_continuous(sec.axis = sec_axis(~./20, 
+                                         name = "Average Temperature (°C)")) +
+  labs(title = "Ocean Falls Monthly Average Rainfall and Temperature",
+       y = "Average Rainfall (mm)",
+       x = "Month",
+       color = "Temperature (°C)") +
+  theme_get()
+
+````
+
+*Source: Climate & Weather Canada*
+^[*Average rainfall and temperature data based on historical data from 1924-1986. This is only an estimate of today, not accounting for climate change and its effects.*]
+
+
+Ocean Falls maintains a small residential community and social network of former residents remaining a popular stop with boaters and travellers on the Inside Passage BC Ferries connector routes. In recent years, the area around Ocean Falls has emerged as an eco-adventure hub, with terrific hiking, wildlife viewing, freshwater and saltwater fishing. The downtown displays deteriorating remnants of its flourished past, while its large hydro-electric dam still churns on.
+
+
+```{r Ocean Falls Timeline, echo = FALSE}
+OceanFalls_timeline <- data.frame(
+  Event = c("City Founded (1906)", "Mill Opened (1912)", "Economic Boom (1920s-30s)",
+            "Peak Population (1940s-50s)", "Technological Advancements (1960s)",
+            "Economic Challenges (1970s-80s)", "Mill Closure (1980s)", 
+            "Ghost Town (1990s)", "New Opportunities"),
+  Date = as.Date(c("1906-01-01", "1912-01-01", "1920-01-01", "1940-01-01", 
+                   "1960-01-01", "1970-01-01", "1980-01-01", "1990-01-01", 
+                   "2018-01-01")),
+  Description = c("The town of Ocean Falls is founded following the 
+discovery of rich timber resources in the area.", 
+                  "The Pacific Mills Company establishes a pulp 
+    and paper mill in Ocean Falls.",
+                  "Ocean Falls experiences a period of rapid growth and prosperity.", "The town's population peaks as the pulp and paper mill becomes 
+        one of the largest employers in the region.", 
+                  "Technological advancements in the pulp and paper industry lead to increased 
+                        automation and efficiency.", 
+                  "Crown Zellerbach, owners of the paper and pulp mill, plan to close the mill by March 1973. 
+The BC provincial government buys it at fire sale prices weeks before planned closure.", 
+                  "Economic problems persist, leading to the permanent closure of the mill, 
+        dealing a final blow to Ocean Falls' economy.", 
+                  "Ocean Falls becomes increasingly abandoned as residents leave, 
+        leading to the decline of services and infrastructure.", 
+                  "The cheap, clean energy of the 
+Ocean Falls dam attracts investment 
+from an unlikely source: bitcoin miners."))
+
+
+ggplot(OceanFalls_timeline, aes(x = Date, y = Event)) +
+  geom_point() +
+  geom_text(aes(label = Event), hjust = -0.075, size = 2.8) +
+  geom_text(aes(label = Description), hjust = 0.2, vjust = 1.7, size = 1.8) +
+  labs(title = "Ocean Falls Timeline",
+       x = "",
+       y = "") +
+  theme_fivethirtyeight() +
+  theme(axis.text.y = element_blank(),
+        axis.ticks.y = element_blank()) +
+  xlim(as.Date("1906-01-01"), as.Date("2025-01-01"))
+
+````
+
+
+```{r Interactive Ocean Falls timeline, echo=FALSE}
+
+# Define the UI
+OceanFalls_ui_timeline <- fluidPage(
+  titlePanel("Ocean Falls Timeline"),
+  plotlyOutput("timeline_plot"))
+
+# Define the server logic
+server <- function(input, output)
+  
+# Render the interactive plot
+  
+ output$timeline_plot <- renderPlotly({
+    p <- ggplot(OceanFalls_timeline, aes(x = Date, y = Event, text = Description)) +
+      geom_point() +
+      geom_text(aes(label = Event), nudge_x = 20, size = 2.8) +
+      labs(title = NULL, x = NULL, y = NULL) +
+      theme_minimal() +
+      theme(axis.text.y = element_blank(),
+            axis.ticks.y = element_blank()) +
+      xlim(as.Date("1906-01-01"), as.Date("2025-01-01"))
+    
+    ggplotly(p, tooltip = c("text"))  # Convert ggplot to interactive plotly plot
+  })
+
+# Run the application 
+shinyApp(ui = OceanFalls_ui_timeline, server = server)
+
+```
+
+![](/Users/usuari/Documents/Riipen YSS Supply Chain Project/Ocean falls/OF wind chart.png)
+<u>***Economic Pitfalls***</u> A few key factors helped incite the Ocean Falls' economic downfall. Before looking at solutions, it is key to look at previous weaknesses to prevent the same recessionary trap.
+
+<u>*Dependency on a Single Industry:*</u> Ocean Falls relied heavily on its pulp and paper mill, which was the primary source of employment and economic activity in the town. When the mill faced challenges such as market downturns and technological obsolescence, the entire community suffered. The town lacked diversification in its economy, leaving it ill-equipped to withstand economic shocks.
+
+<u>*Technological Changes:*</u> Advances in technology, particularly in the pulp and paper industry, led to the automation of many processes and the closure of older, less efficient mills. Crown Zellerbach failed to modernize and quickly struggled to remain competitive in the face of newer, more efficient facilities elsewhere.
+
+<u>*Environmental Concerns:*</u> The pulp and paper industry often faces scrutiny for its environmental impact, including pollution of air and waterways. Environmental regulations and community pressure to mitigate these impacts could have added additional costs and challenges for Crown Zellerbach and the Ocean Falls mill.
+
+<u>*Geographic Isolation:*</u> The town's remote location, accessible only by boat or seaplane, made it difficult and costly to transport goods and attract new residents or businesses. This isolation and lack of investment to solve it hindered economic growth and limited opportunities for diversification beyond the pulp and paper industry.
+
+<u>*A Recessionary Trap:*</u> As job opportunities dwindled and residents left in search of employment elsewhere, the exodus further weakened the local economy and reduced tax revenues. Lack of investment to maintain deteriorating infrastructure-including housing, roads, and utilities- deterred potential investors and residents, further perpetuating economic decline.
+
+<u>***Economic potential: Ocean Falls Boralex Damn***</u>
+
+Ocean Fall's hydroelectric dam, run by the energy company Boralex, has been in operation since 1912. Its energy output is a significant 14.5 megaWatts (MW), making it Boralex's 6th biggest hydroelectric dam, and the second biggest off-grid energy station in BC. ^[*Boralex, owner of the Ocean Falls hydroelectric dam. (https://www.boralex.com/projects/ocean-falls/)*] Off-grid simply means it is not connected to the provincial power grid that centrally managed by BC Hydro. To put 14.5 MW into context, the average Canadian household uses ~1-1.5 kiloWatts (or 0.001MW) at any given time,^[Renogy. Average household energy consumption Canada. https://ca.renogy.com/blog/how-many-kwh-does-the-average-home-use/] meaning that the Ocean Falls dam could power anywhere from 10000-14500 typical houses. So, even after powering the two nearby towns of Bella Bella and Shearwater at peak usage in winter, residents use less than a third of the dam’s electricity output, leaving a significant surplus of energy going unused. Hydroelectricity is a environmentally friendly energy source, its clean energy output is the equivalent of 296 tons of CO2 emission annually. This is the equivalent of the missions of over 80 round-trip flights from Vancouver to Toronto, or the amount of C02 that over 300 acres of forest would absorb in an entire year.
+
+```{r Boralex Hydrodams, echo=FALSE, warning=FALSE}
+
+Boralex_hydroelectric_dams_inoperation <- data.frame(
+  Name = c("Beauport","Buckingham", "East Angus", "Forestville", "Hudson Falls", 
+           "Jamie Creek", "Middle Falls", "New York State Dam", "Ocean Falls", 
+           "Rimouski", "Saint-Lambert", "Sissonville", "South Glen Falls", 
+           "Warrensburg", "Yellow Falls"),
+  Province_state = c("QC", "QC", "QC", "QC", "NY", "BC", "NY", "NY", "BC", "QC", 
+                     "QC", "NY", "NY", "NY", "ON"),
+  Energy_MW = c("4.5", "20", "2", "12.5", "44", "22", "2", "11", "14.5", "3.5", "6",
+                "2", "16", "3", "16"))
+
+Boralex_hydroelectric_dams_inoperation$Energy_MW <- as.numeric(Boralex_hydroelectric_dams_inoperation$Energy_MW)
+
+# Sort the data by Energy_MW
+Boralex_hydroelectric_dams_inoperation_sorted <- Boralex_hydroelectric_dams_inoperation[order(Boralex_hydroelectric_dams_inoperation$Energy_MW), ]
+
+Boralex_hydroelectric_dams_inoperation_sorted$Color <- ifelse(Boralex_hydroelectric_dams_inoperation_sorted$Name == "Ocean Falls", "#FF6666", "#9999CC")
+
+
+Boralex_hydrodams_inoperation_plot <- ggplot(Boralex_hydroelectric_dams_inoperation_sorted, 
+       aes(x = Energy_MW, y = Name, 
+           text = paste("Name: ", Name, ",", Province_state, "<br>Energy (MW): ", 
+                        Energy_MW))) +
+  geom_point(aes(color=Color), size = 3) +
+  labs(title = "Boralex Hydroelectric Dams by Energy Capacity(MW)",
+       x = NULL,
+       y = "") +
+  scale_color_identity() +
+  theme_fivethirtyeight() +
+  theme(axis.title.y = element_blank(),  # Remove y-axis label
+        axis.text.y = element_blank(),   # Remove y-axis ticks
+        axis.ticks.y = element_blank(),  # Remove y-axis ticks
+        legend.position = "none") +
+  xlab("Capacity (MW)")
+
+# Convert ggplot to plotly
+ggplotly(Boralex_hydrodams_inoperation_plot, tooltip = "text")
+
+
+```
+
+```{r Off-Grid Energy BC, echo=FALSE, warning=FALSE}
+Energy_BC_offgrid_inoperation <- data.frame(
+  name = c(
+    "Ah-Sin-Heek",
+    "Anahim Lake",
+    "Atlin",
+    "Bella Bella",
+    "Clayton Falls",
+    "Dease Lake",
+    "Eddontenajon",
+    "Elhlateese",
+    "Good Hope Lake",
+    "Hartley Bay",
+    "Hluey Lakes",
+    "Kwadacha",
+    "Kwadacha Bioenergy Project",
+    "Malibu Hydro",
+    "Masset",
+    "McBride",
+    "Moresby Lake Generating Station",
+    "Ocean Falls",
+    "Pine Creek",
+    "Sandspit",
+    "Takla",
+    "Telegraph Creek",
+    "Tsay Keh Dene",
+    "Toad River"),
+  capacity_MW = c(7.3, 3.9, 2.7, 4.9, 2.0, 3.5, 1.7, 0.2, 0.8, 1.1, 3, 1.8, 0.5, 
+                  0.6, 16.5, 5.0, 6.6, 14, 2.1, 10.2, 0.7, 1.8, 1.1, 0.6),
+  owner = c("BC Hydro", "BC Hydro", "BC Hydro", "BC Hydro", "BC Hydro", "BC Hydro", 
+            "BC Hydro", "BC Hydro", "BC Hydro", "BC Hydro", 
+            "Capstone Infrastructure", "BC Hydro", "Kwadacha Nation", "Malibu Club",
+            "BC Hydro", "BC Hydro", "Atlantic Power Corporation", "Boralex",
+            "Taku River Tlingit First Nation", "BC Hydro", "BC Hydro", "BC Hydro", 
+            "BC Hydro", "BC Hydro"),
+  type = c("Diesel", "Diesel", "Diesel", "Diesel", "Hydroelectric", "Diesel", 
+           "Diesel", "Diesel", "Diesel", "Diesel", "Hydroelectric", "Diesel", 
+           "Biogas", "Hydroelectric", "Diesel", "Biodiesel", "Hydroelectric",
+           "Hydroelectric", "Hydroelectric", "Diesel", "Diesel", "Diesel", "Diesel",
+           "Diesel"))
+
+
+custom_colors_BC_offgrid <- c(
+  "Diesel" = "#CCCC99",
+  "Hydroelectric" = "#9999CC",
+  "Biogas" = "#99CC00",
+  "Biodiesel" = "#CC9999"
+)
+
+# Create the plot
+Energy_BC_offgrid_inoperation_plot <- ggplot(Energy_BC_offgrid_inoperation, aes(x = name, y = capacity_MW, color = type, text = paste("Name: ", name, "<br>Capacity (MW): ", capacity_MW, "<br>Type: ", type))) +
+  geom_point(size = 3) +
+  scale_color_manual(values = custom_colors_BC_offgrid) +
+  geom_point(data = subset(Energy_BC_offgrid_inoperation, name == "Ocean Falls"), color = "#FF6666", size = 3) +
+  labs(title = "Off-grid Energy Stations (BC)",
+       x = "",
+       y = "Capacity (MW)",
+       color = "",) +
+  theme_fivethirtyeight() +
+  theme(axis.title.x = element_blank(),
+        axis.ticks.y = element_blank(),
+        axis.text.x = element_blank(),
+        axis.ticks.x = element_blank())
+
+# theme_clean()# Convert ggplot to plotly
+ggplotly(Energy_BC_offgrid_inoperation_plot, tooltip = "text")
+
+
+```
+
+In recent years this has attracted bitminers, which relish the cheap energy to power their decentralized networks of computers. These computers confirm transactions in the process of mining the cryptocurrency known as bitcoin, an alternative asset and currency source unaffected by traditional government banking systems. Mining farms expend a lot of energy and heat yet require minimal upkeep, only needing cooling infrastructure and occasional hardware repairs and updates.
+
+While this seems an ideal use of the surplus energy of the Boralex dam, in terms of economic development for Ocean Falls and the surrounding region, it offers little long-term benefits. Bitcoin due to its low operating costs and labor requirements, creates little to no job creation, a key requirement for attracting more permanent residents. The owners of the mining farms do not need to even necessarily live in Ocean Falls, periodic visits from Vancouver suffice. 
+
+Providing energy to industries and firms that create economic spillovers would be more ideal. Consider aquaculture, particularly a salmon hatchery. With a high demand for energy to maintain ideal conditions to farm and grow smolt, the Boralex dam could provide clean, cheap and sustainable energy. Investment and transportation infrastructure would be require to ship products from the area, boosting not only hatchery labour demand, but demand for trucking and boat transport labour, as well as administrative support to manage finances, supply chains, and other day-to-day activities. From one hatchery, dozens of jobs could be created and develop increased traffic within Ocean Falls and interdependence within the region and province.
+
+Ocean Fall’s hydroelectric potential would be a key driver of investment and economic growth. Choosing the right type of industries to use this energy potential will be important for inciting long-term development within the region. Ocean Fall’s remoteness still remains a challenge as many businesses see transportation and logistical costs offsetting the benefits of cheap power. 
+
+<u>***Transportation Challenges***</u> 
+
+Ocean Falls is located approximately 480 km north of Vancouver and 88 km west of Bella Coola, at the head of Cousins Inlet off Dean Channel. Isolated by the steep terrain, complex island terrain and coastal mountains, there are no in roads, making Oceans Falls reachable only by sea or air. Most commercial flights land in Bella Bella or Bella Coola and from there Ocean Falls is accessed by boat. Some private seaplanes can be hired at a premium cost to fly into Ocean Falls during the summer months. 
+
+The most popular way of access is by the ferry. The Discovery Coast route–Bella Coola – Ocean Falls – Shearwater – Bella Bella–is a seasonal summer route operated by Northern Sea Wolf vessel. In the off-season, sporadic weekend times are available via a makeshift schedule of vehicle-only tug & barges and passenger-only water taxis. ^[BC Ferries. https://www.bcferries.com/current-conditions/service-notices?serviceNoticeCode=8802090069768&subscriptionRoute=PPH-PBB-SHW-POF-BEC&routeCode=10POFA-1]
+
+![](/Users/usuari/Documents/Riipen YSS Supply Chain Project/Ocean falls/OF BC Ferries Route.png)
+
+*Source: BC Ferries*
+
+Consistent and reliable transport development will be key towards economic development as it will reduce transport costs, supply chain and delivery times, and increase general traffic.
+
+
+```{r}
+
+```
+
+<u>***Economic solutions***</u>
+
+Revitalizing a town like Ocean Falls would require a multifaceted approach addressing its economic, social, and infrastructural needs. By improving these areas, it could mitigate economic shocks and allow for a sustainable community and moderate growth within the region.
+
+<u>*Diversification of Economic Activities.*</u> Market research and investment into a diverse set of industries could help create new job opportunities avoiding a dependence solely on the hydro-electric dam potential. This could include tourism, sustainable forestry, aquaculture, further renewable energy alternatives based in water or wind, or technology-based enterprises. One example of positive spillover and diversification would be potential development of using the heat generated by the bitcoin mines to heat salmon hatcheries, reducing waste and creating circular economic effects.
+
+<u>*Infrastructure Improvement.*</u> Upgrading infrastructure such as transportation networks, utilities, and public facilities is crucial for attracting new businesses and residents. Improvements could also include renovating existing buildings for new purposes or constructing new facilities to support economic growth.
+
+<u>*Regional community engagement and regional economic development.*</u> Ocean Falls will not develop on its own. Investment in neighboring towns like Bella Bella, Bella Coola, and Shearwater, will create positive spillover growth effects. More people, businesses and capital in the region will help develop Ocean Falls indirectly, adding its own value to regional growth. Community building and tourism boosting initiatives such as affordable housing, recreational activities, or cultural events can enhance quality of life and attract new residents. Developing low-maintenance, cost efficient amenities such as hiking trails, camping facilities, guided tours, or annual cultural events could increase tourist traffic and revenue.
+
+<u>*Support for Small Businesses and Entrepreneurship and Public Goods*</u> Providing incentives and support for small businesses and entrepreneurs can stimulate local economic activity and innovation. This could include grants, low-interest loans, business incubators, or training programs to help locals start and grow their ventures. Projects such as Connected to Innovate, supplying fibre optic internet access to remote Canadian regions, is an example of public good projects that will reduce business costs, while increasing connectivity and information flows. From small-scale enterprises to large public projects, it would require more government funding, local indigenous support, and regional collaboration to attract business, capital and families to the region as a whole. Further, convincing influential past residents, like Ambassador of Canada to Germany and ex-Vancouver Premier John Horgan, to help support and leverage regional development at the provincial and federal government levels could help expedite funding and planning.^[https://www.cbc.ca/news/canada/british-columbia/ocean-falls-government-25-people-town-british-columbia-canada-remote-1.5177001]
+
+Regional development will create positive spillover effects, allowing Ocean Fall’s to embark on its own re-development plans. By using its current assets, such as its hydroelectric clean energy potential, it could create value added in the region, thus boosting its own.
+
+
+Note that the `echo = FALSE` parameter was added to the code chunk to prevent printing of the R code that generated the plot.
+
+```{r, include=FALSE}
+##MISC
+
+# These are Private hydroelectric dams but grid connected
+# Source : BC Hydro, Wiki
+Hydroelectric_dams_BC_private_inoperation <- data.frame(
+  name = c(
+    "Akolkolex",
+    "Arrow Lakes/Keenleyside Dam",
+    "Ashlu Creek",
+    "Barr Creek",
+    "Big Silver Creek",
+    "Bone Creek",
+    "Bonnington Falls",
+    "Boston Bar Hydro (Scuzzy Creek)",
+    "Boulder Creek",
+    "Box Canyon",
+    "Brandywine Creek",
+    "Brilliant Dam",
+    "Brilliant Expansion",
+    "Brown Lake",
+    "Canoe Creek",
+    "Castle Creek",
+    "China Creek",
+    "Coats IPP",
+    "Corra Linn Dam",
+    "Culliton Creek",
+    "Cypress Creek",
+    "Dasque Creek",
+    "Doran Taylor Hydro",
+    "Douglas Creek (Kwalsa Energy)",
+    "Eagle Lake Micro Hydro",
+    "East Toba",
+    "East Twin",
+    "Eldorado Reservoir",
+    "Fire Creek (Kwalsa Energy)",
+    "Fitzsimmons Creek",
+    "Furry Creek",
+    "Forrest Kerr Generating Station",
+    "Haa-ak-suuk Creek Hydro",
+    "Hauer Creek (aka Tete)",
+    "Hunter Creek",
+    "Hystad Creek",
+    "Jamie Creek",
+    "Jimmie Creek (Upper Toba Valley)",
+    "Kemano Generating Station",
+    "Kokish River",
+    "Kwoiek Creek",
+    "Lamont Creek (Upper Stave Energy)",
+    "Lois Lake",
+    "Long Lake (Cascade Creek)",
+    "Lorenzetta Creek",
+    "Lower Bear Creek",
+    "Lower Bonnington",
+    "Lower Clowhom",
+    "Mamquam Hydro",
+    "Marion 3 Creek",
+    "McDonald Ranch",
+    "McIntosh Creek",
+    "McLymont Creek",
+    "McNair Creek Hydro",
+    "Mears Creek",
+    "Middle Creek",
+    "Miller Creek",
+    "Montrose Creek",
+    "Morehead Creek",
+    "Northwest Stave River",
+    "Pingston Creek",
+    "Powell Lake",
+    "Ptarmigan Creek",
+    "Raging River 2",
+    "Rutherford Creek",
+    "Sakwi Creek",
+    "Seaton Creek Hydro (Homestead)",
+    "Sechelt Creek (Salmon Inslet)",
+    "Silversmith",
+    "Skookum Creek",
+    "Soo River",
+    "South Cranberry Creek",
+    "South Slocan",
+    "South Sutton Creek",
+    "Stokke Creek (Kwalsa Energy)",
+    "Tipella Creek (Kwalsa Energy)",
+    "Tretheway Creek",
+    "Tyson Creek Hydro",
+    "Upper Bear Creek",
+    "Upper Bonnington",
+    "Upper Clowhom",
+    "Upper Lillooet River",
+    "Upper Mamquam",
+    "Upper Stave River (Upper Stave Energy)",
+    "Volcano Creek",
+    "Walden North",
+    "Waneta Expansion",
+    "Winchie Creek",
+    "Woodfibre Dam",
+    "Zeballos Lake"
+  ),
+  capacity_MW = c(
+    50,
+    185,
+    49.9,
+    4.4,
+    40.6,
+    19,
+    16,
+    9,
+    25.3,
+    16,
+    7.6,
+    145,
+    120,
+    7.2,
+    6,
+    8,
+    6.3,
+    0.5,
+    49,
+    15,
+    2.8,
+    12,
+    6,
+    27.6,
+    0.2,
+    147,
+    1.6,
+    1.1,
+    25,
+    7.9,
+    10.4,
+    195,
+    6,
+    2.4,
+    12,
+    6,
+    22,
+    62,
+    896,
+    45,
+    49.9,
+    28,
+    37.4,
+    31,
+    3.2,
+    10,
+    66,
+    11,
+    58,
+    4.6,
+    0.1,
+    1.2,
+    66,
+    9.8,
+    3.8,
+    8,
+    29.5,
+    88,
+    0.11,
+    17.5,
+    45,
+    46,
+    3.6,
+    8,
+    49.9,
+    5.5,
+    0.3,
+    16.6,
+    0.2,
+    25,
+    13.1,
+    9,
+    54,
+    4.9,
+    21,
+    16.7,
+    21.2,
+    9.3,
+    10,
+    66,
+    11,
+    81.4,
+    25,
+    33.5,
+    16,
+    16,
+    335,
+    4.4,
+    1.6,
+    21.85
+  ),
+  owner = c(
+    "TransAlta",
+    "Columbia Power Corporation",
+    "Innergex Renewable Energy",
+    "Synex International",
+    "Innergex Renewable Energy",
+    "TransAlta",
+    "Nelson Hydro",
+    "Boston Bar LP",
+    "Innergex Renewable Energy",
+    "Elemental Energy",
+    "Eco Flow Energy",
+    "Columbia Power Corporation",
+    "Columbia Power Corporation",
+    "Innergex Renewable Energy",
+    "Tla-o-qui-aht First Nations",
+    "Castle Mountain Hydro Ltd.",
+    "Upnit Power Corporation",
+    "Crofter's Gleann Enterprises Ltd.",
+    "FortisBC",
+    "BluEarth Renewables",
+    "Synex Energy Resources Ltd",
+    "BluEarth Renewables",
+    "Summit Power",
+    "Innergex Renewable Energy",
+    "District of West Vancouver",
+    "Innergex Renewable Energy",
+    "Brookfield Renewable Power",
+    "District of Lake Country",
+    "Innergex Renewable Energy",
+    "Innergex Renewable Energy",
+    "BluEarth Renewables",
+    "Northwest Hydro",
+    "Tla-o-qui-aht First Nations",
+    "Hauer Creek Power Inc.",
+    "Connor, Clark & Lunn",
+    "Brookfield Renewable Power",
+    "Boralex",
+    "Innergex Renewable Energy",
+    "Rio Tinto Alcan",
+    "Brookfield Renewable Power",
+    "Innergex Renewable Energy, Kanaka Bar Indian Band",
+    "Innergex Renewable Energy",
+    "Brookfield Renewable Power",
+    "Regional Power Inc.",
+    "Zella Hydro",
+    "Regional Power Inc.",
+    "FortisBC",
+    "BluEarth Renewables",
+    "Atlantic Power Corporation",
+    "Marion Creek Hydro Inc.",
+    "McDonald Ranch & Timber Co. Ltd.",
+    "Snowshoe Power Ltd.",
+    "Northwest Hydro",
+    "BluEarth Renewables",
+    "Synex Energy Resources Ltd",
+    "BluEarth Renewables",
+    "Innergex Renewable Energy",
+    "Innergex Renewable Energy",
+    "Morehead Valley Hydro",
+    "Innergex Renewable Energy",
+    "Brookfield Renewable Power, TransAlta",
+    "Brookfield Renewable Power",
+    "Robson Valley Power Corp",
+    "Raging River Power & Mining Inc.",
+    "Innergex Renewable Energy",
+    "Connor, Clark & Lunn",
+    "Homestead Hydro Systems",
+    "Capstone Infrastructure",
+    "Silversmith Power & Light",
+    "Eco Flow Energy",
+    "Summit Power",
+    "Advanced Energy Systems Ltd.",
+    "FortisBC",
+    "South Sutton Creek Hydro Inc.",
+    "Innergex Renewable Energy",
+    "Innergex Renewable Energy",
+    "Innergex Renewable Energy",
+    "BluEarth Renewables",
+    "Regional Power Inc.",
+    "FortisBC",
+    "BluEarth Renewables",
+    "Innergex Renewable Energy",
+    "Transalta",
+    "Innergex Renewable Energy",
+    "Northwest Hydro",
+    "Innergex Renewable Energy",
+    "FortisBC",
+    "Tla-o-qui-aht First Nations",
+    "Western Pulp LP",
+    "Zeballos Lake Hydro LP"))
+
+# Excluding entries with less than 2 MW capacity
+Hydroelectric_dams_BC_private_inoperation_over_2MW <- Hydroelectric_dams_BC_private_inoperation[Hydroelectric_dams_BC_private_inoperation$capacity_MW >= 2, ]
+
+# I have 7 outliers over 100MW , Must define a function to scale outliers
+scale_outliers <- function(x, threshold = 100) {
+  ifelse(x > threshold, threshold + log(x - threshold + 1), x)
+}
+
+# Apply the scaling function to your capacity_MW column
+Hydroelectric_dams_BC_private_inoperation_over_2MW <- Hydroelectric_dams_BC_private_inoperation_over_2MW %>%
+  mutate(capacity_MW_scaled = scale_outliers(capacity_MW))
+
+BC_hydrodams_private_over_2MW_plot <- ggplot(Hydroelectric_dams_BC_private_inoperation_over_2MW, aes(x = capacity_MW_scaled, y = name, text = paste("Name: ", name, "<br>Capacity (MW): ", capacity_MW, "<br>Owner: ", owner))) +
+  geom_point(size = 3, color = "grey") +
+  geom_point(data = subset(Hydroelectric_dams_BC_private_inoperation_over_2MW, name == "Ocean Falls"), size = 3, color = "red") +
+  labs(title = "Dot Plot of BC Private Hydroelectric Dams by Capacity",
+       x = "Capacity (MW)",
+       y = NULL) +
+  theme_minimal() +
+  theme(axis.title.y = element_blank(),  # Remove y-axis label
+        axis.text.y = element_blank(),   # Remove y-axis ticks
+        axis.ticks.y = element_blank())  # Remove y-axis ticks
+
+# Convert ggplot to plotly
+ggplotly(BC_hydrodams_private_over_2MW_plot, tooltip = "text")
+
+```
+
+
+```
+

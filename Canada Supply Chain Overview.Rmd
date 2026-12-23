@@ -1,0 +1,1492 @@
+---
+title: "Your Sweet Spot Life Canadian Supply Chain Overview"
+output:
+  html_document: default
+  pdf_document: default
+always_allow_html: true
+---
+
+```{r setup, echo=FALSE, include=FALSE, warning = FALSE}
+
+library("tidyverse")
+library("tidytext")
+library("lubridate")
+library("scales")
+library(statcanR)
+library("rdbnomics")
+library("bookdown")
+library("RColorBrewer")
+library("viridis")
+library("treemap")
+library("forecast")
+```
+
+```{r, echo = FALSE, message = FALSE, warning = FALSE}
+
+#CSBC_Sourced_inputs_ <- statcan_download_data(c("33-10-0510-01"), "eng")
+```
+
+## Caleb Clarke 
+## Your Sweet Spot Life (YSS)
+
+### Introduction
+#### *COVID-19 and Geo-political Tensions*
+
+National and global supply chains have faced unprecedented shocks and disruptions due to COVID-19 and international conflicts. In 2020, world trade came almost to a halt, as health mandates restricted trade routes and travel. COVID exposed the frailty in many supply chains, with critical bottlenecks breaking supply chains down both upstream and downstream. Some supply chains have still not fully recovered, increasing pent-up input and consumer demand and adding inflationary pressures on prices. Geo-political conflicts have also had disruptive effects on supply chains. The Ukraine-Russia conflict has led to embargoes on Russian oil-a main world supplier-, leading to an energy crisis and a steep rise in oil prices. Escalating conflict in Israel and Palestine has provoked regional actors to get involved, notably the Iranian-backed Yemeni Houthi rebels and their attacks in the Red Sea. Red sea supply chains, which account for ~15 percent of world seaborne trade, are being re-routed around the Cape of Good Hope in South Africa, taking extra time and resources.
+
+These exogenous shocks to Canada have seen a steep increase in the Consumer Price Index (CPI), a measurement of the cost of goods for households including food, rent and gas. ***Figure I*** displays the acceleration of consumer goods starting in 2020. The Canadian CPI has risen 28% since 2013, with more than half of that increase (15%), happening since just since 2020. In key consumer price areas, since 2020, there has been a 20% inflationary increase in both food and transportation prices, while rent prices have increased 17% on average. This acceleration in the last 4 years has a strong correlation with COVID's effect and geo-political effects on supply chains, and have undoubtedly affected Canadian producers and consumers.
+
+
+```{r, echo=FALSE, warning = FALSE, message = FALSE}
+CPI_CA_2013_2023 <- statcan_download_data("18-10-0006-01", "eng")
+CPI_CA_2013_2023_select <- c("All-items", "Food", "Shelter", "Transportation", "All-items excluding food and energy")
+
+CPI_CA_2013_2023 %>% filter(`Products and product groups` %in% c("All-items", "Food", "Shelter", "Transportation", "All-items excluding food and energy"), REF_DATE>= as.Date("2013-01-01")) %>% ggplot + geom_line(aes(x = REF_DATE, y = VALUE, color = `Products and product groups`)) + theme_minimal() + labs(title = "Canada Consumer Price Index (CPI), monthly, seasonally adjusted (2013-2023)", y= "Price (2002=100)", x= NULL, color = NULL) + scale_color_brewer(palette = "Reds") + theme(plot.title = element_text(size = 10, face = "bold")) + theme(legend.text = element_text(size = 6))
+
+```
+```{r, include=FALSE, warning=FALSE, message=FALSE}
+Trade_flows_CA <- statcan_download_data("12-10-0088-01", "eng")
+Trade_flows_CA_2013_2020 <- c("")
+
+```
+
+```{r, include = FALSE, warning=FALSE, message=FALSE}
+IPI_CA_2013_2023 <- statcan_download_data("18-10-0266-01", "eng")
+IPI_CA_2013_2023_select <- c("[P11]")
+
+## Problem with filtering the IPI index data
+
+```
+
+```{r, echo=FALSE, warning=FALSE, message=FALSE}
+### This is the chunk for the parallel diagram two flow visuals
+
+CA_Interprov_TF <- Trade_flows_CA %>%
+  select(REF_DATE, GEO, `Trade flow detail`, Product, VALUE)
+
+CA_Interprov_TF_2010_2020 <- CA_Interprov_TF %>%
+  filter(REF_DATE >= as.Date("2010-01-01"))
+
+CA_Interprov_TF_2010_2020_sum_total <- CA_Interprov_TF_2010_2020 %>%
+  group_by(GEO, `Trade flow detail`) %>%
+  summarize(total_value = sum(VALUE))
+
+CA_Interprov_TF_2010_2020_sum_byproduct <- CA_Interprov_TF_2010_2020 %>%
+  group_by(GEO, `Trade flow detail`, Product) %>%
+  summarize(total_value = sum(VALUE))
+
+exclude_totals_CA_Interprov_2010_2020_TFsum_Product <- 
+  c("Total goods", "Total products", "Total services")
+
+## disregard TFsum_top20_1; will also take top 10 if top 20 is too much
+
+CA_Interprov_TF_2010_2020_sum_byproduct_top10_a <- 
+  CA_Interprov_TF_2010_2020_sum_byproduct %>%
+  group_by(GEO, `Trade flow detail`) %>%
+  top_n(13, total_value) %>%
+  filter(!Product %in% exclude_totals_CA_Interprov_2010_2020_TFsum_Product)
+  
+```
+
+```{r CA Trade flow exclusion vectors, echo=FALSE, warning=FALSE, message=FALSE}
+### This is the chunk for the expanded analysis on interprovincial and international exports. This is displayed in treemaps for each province, showing the top 10 exports per country.
+
+CA_Interprov_TF_2010_2020_sum_byproduct <- CA_Interprov_TF_2010_2020 %>%
+  group_by(GEO, `Trade flow detail`, Product) %>%
+  summarize(total_value = sum(VALUE))
+
+# Top10 filter
+
+CA_Interprov_TF_2010_2020_sum_byproduct_top10_a <- 
+  CA_Interprov_TF_2010_2020_sum_byproduct %>%
+  group_by(GEO, `Trade flow detail`) %>%
+  top_n(13, total_value) %>%
+  filter(!Product %in% exclude_totals_CA_Interprov_2010_2020_TFsum_Product)
+
+# exclusion vectors
+
+exclude_totals_CA_Interprov_2010_2020_TFsum_Product <- 
+  c("Total goods", "Total products", "Total services")
+
+exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_AB_X <-
+  c("Total supply", "Total demand", "Interprovincial exports",
+    "Interprovincial imports","To Canadian territorial enclaves abroad",
+    "International imports", "International re-exports", "To Alberta")
+
+exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_BC_X <-
+  c("Total supply", "Total demand", "Interprovincial exports", 
+    "Interprovincial imports","To Canadian territorial enclaves abroad", 
+    "International imports", "International re-exports", "To British Columbia")
+
+exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_MB_X <-
+  c("Total supply", "Total demand", "Interprovincial exports", 
+    "Interprovincial imports","To Canadian territorial enclaves abroad", 
+    "International imports", "International re-exports", "To Manitoba")
+
+exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_NB_X <-
+  c("Total supply", "Total demand", "Interprovincial exports", 
+    "Interprovincial imports","To Canadian territorial enclaves abroad", 
+    "International imports", "International re-exports", "To New Brunswick")
+
+exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_NL_X <-
+  c("Total supply", "Total demand", "Interprovincial exports", 
+    "Interprovincial imports","To Canadian territorial enclaves abroad", 
+    "International imports", "International re-exports", 
+    "To Newfoundland and Labrador")
+
+exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_NT_X <-
+  c("Total supply", "Total demand", "Interprovincial exports", 
+    "Interprovincial imports","To Canadian territorial enclaves abroad", 
+    "International imports", "International re-exports", 
+    "To Northwest Territories")
+
+exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_NS_X <-
+  c("Total supply", "Total demand", "Interprovincial exports", 
+    "Interprovincial imports","To Canadian territorial enclaves abroad", 
+    "International imports", "International re-exports", "To Nova Scotia")
+
+exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_NU_X <-
+  c("Total supply", "Total demand", "Interprovincial exports", 
+    "Interprovincial imports","To Canadian territorial enclaves abroad", 
+    "International imports", "International re-exports", "To Nunavut")
+
+exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_ON_X <-
+  c("Total supply", "Total demand", "Interprovincial exports", 
+    "Interprovincial imports","To Canadian territorial enclaves abroad", 
+    "International imports", "International re-exports", "To Ontario")
+
+exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_PE_X <-
+  c("Total supply", "Total demand", "Interprovincial exports", 
+    "Interprovincial imports","To Canadian territorial enclaves abroad", 
+    "International imports", "International re-exports", 
+    "To Prince Edward Island")
+
+exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_QC_X <-
+  c("Total supply", "Total demand", "Interprovincial exports", 
+    "Interprovincial imports","To Canadian territorial enclaves abroad", 
+    "International imports", "International re-exports", "To Quebec")
+
+exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_SK_X <-
+  c("Total supply", "Total demand", "Interprovincial exports", 
+    "Interprovincial imports","To Canadian territorial enclaves abroad", 
+    "International imports", "International re-exports", "To Saskatchewan")
+
+exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_YT_X <-
+  c("Total supply", "Total demand", "Interprovincial exports", 
+    "Interprovincial imports","To Canadian territorial enclaves abroad", 
+    "International imports", "International re-exports", "To Yukon")
+
+
+```
+
+```{r Data Cleaning CA Trade Flows, echo=FALSE, warning=FALSE, message=FALSE}
+CA_Interprov_TF <- Trade_flows_CA %>%
+  select(REF_DATE, GEO, `Trade flow detail`, Product, VALUE)
+
+CA_Interprov_TF_2010_2020 <- CA_Interprov_TF %>%
+  filter(REF_DATE >= as.Date("2010-01-01"))
+
+## from here the simplest wayCA_Interprov_TF## from here the simplest way is to choose 10-20 industries and show their value
+## however a more insightful way would be to take the top 10 products traded,
+#  inter-provincially, which would show what is being traded specifically.
+## If I am unable to do the latter then I will choose specific industries.
+
+CA_Interprov_TF_2010_2020_sum_total <- CA_Interprov_TF_2010_2020 %>%
+  group_by(GEO, `Trade flow detail`) %>%
+  summarize(total_value = sum(VALUE))
+
+CA_Interprov_TF_2010_2020_sum_byproduct <- CA_Interprov_TF_2010_2020 %>%
+  group_by(GEO, `Trade flow detail`, Product) %>%
+  summarize(total_value = sum(VALUE))
+
+## disregard TFsum_top20_1; will also take top 10 if top 20 is too much
+
+CA_Interprov_TF_2010_2020_sum_byproduct_top10_a <- 
+  CA_Interprov_TF_2010_2020_sum_byproduct %>%
+  group_by(GEO, `Trade flow detail`) %>%
+  top_n(13, total_value) %>%
+  filter(!Product %in% exclude_totals_CA_Interprov_2010_2020_TFsum_Product)
+
+
+## these currently contain "Total Goods, Total Supply and Total Products in the 
+#  top 10. I will adapt code to remove
+## note: after excluding the three variables, I had to change n to n+3 to
+#  account for the three empty spots
+## I will use "international" as a 14th trade flow member, measuring imports and
+#  exports to give insight ***NOTE: I will exclude To said-province, thus only
+#  displaying out of province trade flows, aggregate graphs (part 2) will 
+#  provide insight on intra-provincial trade (resilience/self-sufficiency).
+#  After some thought, removing intra-provincial trade is preferred, as it is
+#  the dominant trade data and will skew the results.
+
+exclude_totals_CA_Interprov_2010_2020_TFsum_Product <- 
+  c("Total goods", "Total products", "Total services")
+
+exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_AB_X <-
+  c("Total supply", "Total demand", "Interprovincial exports", 
+    "Interprovincial imports","To Canadian territorial enclaves abroad", 
+    "International imports", "International re-exports", "To Alberta")
+
+exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_BC_X <-
+  c("Total supply", "Total demand", "Interprovincial exports", 
+    "Interprovincial imports","To Canadian territorial enclaves abroad", 
+    "International imports", "International re-exports", "To British Columbia")
+
+exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_MB_X <-
+  c("Total supply", "Total demand", "Interprovincial exports", 
+    "Interprovincial imports","To Canadian territorial enclaves abroad", 
+    "International imports", "International re-exports", "To Manitoba")
+
+exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_NB_X <-
+  c("Total supply", "Total demand", "Interprovincial exports", 
+    "Interprovincial imports","To Canadian territorial enclaves abroad", 
+    "International imports", "International re-exports", "To New Brunswick")
+
+exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_NL_X <-
+  c("Total supply", "Total demand", "Interprovincial exports", 
+    "Interprovincial imports","To Canadian territorial enclaves abroad", 
+    "International imports", "International re-exports", 
+    "To Newfoundland and Labrador")
+
+exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_NT_X <-
+  c("Total supply", "Total demand", "Interprovincial exports", 
+    "Interprovincial imports","To Canadian territorial enclaves abroad", 
+    "International imports", "International re-exports", 
+    "To Northwest Territories")
+
+exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_NS_X <-
+  c("Total supply", "Total demand", "Interprovincial exports", 
+    "Interprovincial imports","To Canadian territorial enclaves abroad", 
+    "International imports", "International re-exports", "To Nova Scotia")
+
+exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_NU_X <-
+  c("Total supply", "Total demand", "Interprovincial exports", 
+    "Interprovincial imports","To Canadian territorial enclaves abroad", 
+    "International imports", "International re-exports", "To Nunavut")
+
+exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_ON_X <-
+  c("Total supply", "Total demand", "Interprovincial exports", 
+    "Interprovincial imports","To Canadian territorial enclaves abroad", 
+    "International imports", "International re-exports", "To Ontario")
+
+exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_PE_X <-
+  c("Total supply", "Total demand", "Interprovincial exports", 
+    "Interprovincial imports","To Canadian territorial enclaves abroad", 
+    "International imports", "International re-exports", 
+    "To Prince Edward Island")
+
+exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_QC_X <-
+  c("Total supply", "Total demand", "Interprovincial exports", 
+    "Interprovincial imports","To Canadian territorial enclaves abroad", 
+    "International imports", "International re-exports", "To Quebec")
+
+exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_SK_X <-
+  c("Total supply", "Total demand", "Interprovincial exports", 
+    "Interprovincial imports","To Canadian territorial enclaves abroad", 
+    "International imports", "International re-exports", "To Saskatchewan")
+
+exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_YT_X <-
+  c("Total supply", "Total demand", "Interprovincial exports", 
+    "Interprovincial imports","To Canadian territorial enclaves abroad", 
+    "International imports", "International re-exports", "To Yukon")
+
+#exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_INTL_X <-
+#  c("Total supply", "Total demand", "Interprovincial exports", 
+#    "Interprovincial imports","To Canadian territorial enclaves abroad", 
+#    "International imports", "International re-exports", "To Alberta")
+
+# exclude_totals_CA_Interprov_2010_2020_TFsum
+
+## I will need to filter and create datasets that display imports. I will have 
+#  to use a filter that extrapolates 'To said-province', then takes the Top_n
+#  amount. I will have to figure out whether I will need to sum up the top
+#  imports from the entire dataset from each province. Or have multiple stream
+#  stream flows of the major imports, stemming from the good. (I think this is
+#  is best). For this I would have to take sum data from the entire dataset, of
+#  of each import good, then take the top_n from that list. (Time-consuming)
+#  **Note when I do this, it is necessary to make a legend/list of Products
+#  which will have ~45-50 product classes. (Will include international X/I)
+
+ CA_Interprov_TF_2010_2020_sum_PD_AB_X <- 
+   CA_Interprov_TF_2010_2020_sum_byproduct %>%
+   group_by(GEO, `Trade flow detail`, Product) %>%
+   summarize(value = sum(total_value)) %>%
+   filter(GEO == 'Alberta',
+          !Product %in% exclude_totals_CA_Interprov_2010_2020_TFsum_Product,
+          !`Trade flow detail` %in% 
+            exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_AB_X)
+ 
+ CA_Interprov_TF_2010_2020_sum_PD_BC_X <- 
+   CA_Interprov_TF_2010_2020_sum_byproduct %>%
+   group_by(GEO, `Trade flow detail`, Product) %>%
+   summarize(value = sum(total_value)) %>%
+   filter(GEO == 'British Columbia',
+          !Product %in% exclude_totals_CA_Interprov_2010_2020_TFsum_Product,
+          !`Trade flow detail` %in% 
+            exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_BC_X)
+ 
+ CA_Interprov_TF_2010_2020_sum_PD_MB_X <- 
+   CA_Interprov_TF_2010_2020_sum_byproduct %>%
+   group_by(GEO, `Trade flow detail`, Product) %>%
+   summarize(value = sum(total_value)) %>%
+   filter(GEO == 'Manitoba',
+          !Product %in% exclude_totals_CA_Interprov_2010_2020_TFsum_Product,
+          !`Trade flow detail` %in% 
+            exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_MB_X)
+ 
+ CA_Interprov_TF_2010_2020_sum_PD_NB_X <- 
+   CA_Interprov_TF_2010_2020_sum_byproduct %>%
+   group_by(GEO, `Trade flow detail`, Product) %>%
+   summarize(value = sum(total_value)) %>%
+   filter(GEO == 'New Brunswick',
+          !Product %in% exclude_totals_CA_Interprov_2010_2020_TFsum_Product,
+          !`Trade flow detail` %in% 
+            exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_NB_X)
+ 
+ CA_Interprov_TF_2010_2020_sum_PD_NL_X <- 
+   CA_Interprov_TF_2010_2020_sum_byproduct %>%
+   group_by(GEO, `Trade flow detail`, Product) %>%
+   summarize(value = sum(total_value)) %>%
+   filter(GEO == 'Newfoundland and Labrador',
+          !Product %in% exclude_totals_CA_Interprov_2010_2020_TFsum_Product,
+          !`Trade flow detail` %in% 
+            exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_NL_X)
+ 
+ CA_Interprov_TF_2010_2020_sum_PD_NS_X <- 
+   CA_Interprov_TF_2010_2020_sum_byproduct %>%
+   group_by(GEO, `Trade flow detail`, Product) %>%
+   summarize(value = sum(total_value)) %>%
+   filter(GEO == 'Nova Scotia',
+          !Product %in% exclude_totals_CA_Interprov_2010_2020_TFsum_Product,
+          !`Trade flow detail` %in% 
+            exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_NS_X)
+ 
+ CA_Interprov_TF_2010_2020_sum_PD_NT_X <- 
+   CA_Interprov_TF_2010_2020_sum_byproduct %>%
+   group_by(GEO, `Trade flow detail`, Product) %>%
+   summarize(value = sum(total_value)) %>%
+   filter(GEO == 'Northwest Territories',
+          !Product %in% exclude_totals_CA_Interprov_2010_2020_TFsum_Product,
+          !`Trade flow detail` %in% 
+            exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_NT_X)
+ 
+ CA_Interprov_TF_2010_2020_sum_PD_NU_X <- 
+   CA_Interprov_TF_2010_2020_sum_byproduct %>%
+   group_by(GEO, `Trade flow detail`, Product) %>%
+   summarize(value = sum(total_value)) %>%
+   filter(GEO == 'Nunavut',
+          !Product %in% exclude_totals_CA_Interprov_2010_2020_TFsum_Product,
+          !`Trade flow detail` %in% 
+            exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_NU_X)
+ 
+ CA_Interprov_TF_2010_2020_sum_PD_ON_X <- 
+   CA_Interprov_TF_2010_2020_sum_byproduct %>%
+   group_by(GEO, `Trade flow detail`, Product) %>%
+   summarize(value = sum(total_value)) %>%
+   filter(GEO == 'Ontario',
+          !Product %in% exclude_totals_CA_Interprov_2010_2020_TFsum_Product,
+          !`Trade flow detail` %in% 
+            exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_ON_X)
+ 
+ CA_Interprov_TF_2010_2020_sum_PD_PE_X <- 
+   CA_Interprov_TF_2010_2020_sum_byproduct %>%
+   group_by(GEO, `Trade flow detail`, Product) %>%
+   summarize(value = sum(total_value)) %>%
+   filter(GEO == 'Prince Edward Island',
+          !Product %in% exclude_totals_CA_Interprov_2010_2020_TFsum_Product,
+          !`Trade flow detail` %in% 
+            exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_PE_X)
+ 
+ CA_Interprov_TF_2010_2020_sum_PD_QC_X <- 
+   CA_Interprov_TF_2010_2020_sum_byproduct %>%
+   group_by(GEO, `Trade flow detail`, Product) %>%
+   summarize(value = sum(total_value)) %>%
+   filter(GEO == 'Quebec',
+          !Product %in% exclude_totals_CA_Interprov_2010_2020_TFsum_Product,
+          !`Trade flow detail` %in% 
+            exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_QC_X)
+ 
+ CA_Interprov_TF_2010_2020_sum_PD_SK_X <- 
+   CA_Interprov_TF_2010_2020_sum_byproduct %>%
+   group_by(GEO, `Trade flow detail`, Product) %>%
+   summarize(value = sum(total_value)) %>%
+   filter(GEO == 'Saskatchewan',
+          !Product %in% exclude_totals_CA_Interprov_2010_2020_TFsum_Product,
+          !`Trade flow detail` %in% 
+            exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_SK_X)
+ 
+ CA_Interprov_TF_2010_2020_sum_PD_YT_X <- 
+   CA_Interprov_TF_2010_2020_sum_byproduct %>%
+   group_by(GEO, `Trade flow detail`, Product) %>%
+   summarize(value = sum(total_value)) %>%
+   filter(GEO == 'Yukon',
+          !Product %in% exclude_totals_CA_Interprov_2010_2020_TFsum_Product,
+          !`Trade flow detail` %in% 
+            exclude_totals_CA_Interprov_2010_2020_Tradeflowdetail_PD_YT_X)
+ 
+## I am now attempting to sum the invididual provincial export values to a
+# total export value
+
+ CA_TF_sum_AB_X_total_value <- CA_Interprov_TF_2010_2020_sum_PD_AB_X %>%
+   group_by(Product, GEO) %>%
+   summarize(total_export_value = sum(value))
+
+ # Shows top 10 aggregated exports with GEO
+ 
+ CA_TF_sum_AB_X_total_value_top10 <- CA_Interprov_TF_2010_2020_sum_PD_AB_X %>%
+   group_by(GEO, Product) %>%
+   summarize(total_export_value = sum(value)) %>%
+   top_n(10, total_export_value)
+ 
+ CA_TF_sum_BC_X_total_value_top10 <- CA_Interprov_TF_2010_2020_sum_PD_BC_X %>%
+   group_by(GEO, Product) %>%
+   summarize(total_export_value = sum(value)) %>%
+   top_n(10, total_export_value)
+ 
+ CA_TF_sum_MB_X_total_value_top10 <- CA_Interprov_TF_2010_2020_sum_PD_MB_X %>%
+   group_by(GEO, Product) %>%
+   summarize(total_export_value = sum(value)) %>%
+   top_n(10, total_export_value)
+ 
+ CA_TF_sum_NB_X_total_value_top10 <- CA_Interprov_TF_2010_2020_sum_PD_NB_X %>%
+   group_by(GEO, Product) %>%
+   summarize(total_export_value = sum(value)) %>%
+   top_n(10, total_export_value)
+ 
+ CA_TF_sum_NL_X_total_value_top10 <- CA_Interprov_TF_2010_2020_sum_PD_NL_X %>%
+   group_by(GEO, Product) %>%
+   summarize(total_export_value = sum(value)) %>%
+   top_n(10, total_export_value)
+ 
+ CA_TF_sum_NS_X_total_value_top10 <- CA_Interprov_TF_2010_2020_sum_PD_NS_X %>%
+   group_by(GEO, Product) %>%
+   summarize(total_export_value = sum(value)) %>%
+   top_n(10, total_export_value)
+ 
+ CA_TF_sum_NT_X_total_value_top10 <- CA_Interprov_TF_2010_2020_sum_PD_NT_X %>%
+   group_by(GEO, Product) %>%
+   summarize(total_export_value = sum(value)) %>%
+   top_n(10, total_export_value)
+ 
+ CA_TF_sum_NU_X_total_value_top10 <- CA_Interprov_TF_2010_2020_sum_PD_NU_X %>%
+   group_by(GEO, Product) %>%
+   summarize(total_export_value = sum(value)) %>%
+   top_n(10, total_export_value)
+ 
+ CA_TF_sum_ON_X_total_value_top10 <- CA_Interprov_TF_2010_2020_sum_PD_ON_X %>%
+   group_by(GEO, Product) %>%
+   summarize(total_export_value = sum(value)) %>%
+   top_n(10, total_export_value)
+ 
+ CA_TF_sum_PE_X_total_value_top10 <- CA_Interprov_TF_2010_2020_sum_PD_PE_X %>%
+   group_by(GEO, Product) %>%
+   summarize(total_export_value = sum(value)) %>%
+   top_n(10, total_export_value)
+ 
+ CA_TF_sum_QC_X_total_value_top10 <- CA_Interprov_TF_2010_2020_sum_PD_QC_X %>%
+   group_by(GEO, Product) %>%
+   summarize(total_export_value = sum(value)) %>%
+   top_n(10, total_export_value)
+ 
+ CA_TF_sum_SK_X_total_value_top10 <- CA_Interprov_TF_2010_2020_sum_PD_SK_X %>%
+   group_by(GEO, Product) %>%
+   summarize(total_export_value = sum(value)) %>%
+   top_n(10, total_export_value)
+ 
+ CA_TF_sum_YT_X_total_value_top10 <- CA_Interprov_TF_2010_2020_sum_PD_YT_X %>%
+   group_by(GEO, Product) %>%
+   summarize(total_export_value = sum(value)) %>%
+   top_n(10, total_export_value)
+
+## Here I finally found the vector that filters the top 10 products, which will
+#  then be applied to each provincial data, filtering the top 10 import products
+#  with their values from each province. Differs from the total value top 10
+ 
+ ## I interlude here to create treemaps of the top 10 exports by province. I 
+ #  combined the lists, while creating a blank treemaps list.
+ 
+ CA_TF_sum_provincial_list_X_top10 <- list(CA_TF_sum_AB_X_total_value_top10,
+                                           CA_TF_sum_BC_X_total_value_top10,
+                                           CA_TF_sum_MB_X_total_value_top10,
+                                           CA_TF_sum_NB_X_total_value_top10,
+                                           CA_TF_sum_NL_X_total_value_top10,
+                                           CA_TF_sum_NS_X_total_value_top10,
+                                           CA_TF_sum_NT_X_total_value_top10,
+                                           CA_TF_sum_NU_X_total_value_top10,
+                                           CA_TF_sum_ON_X_total_value_top10,
+                                           CA_TF_sum_PE_X_total_value_top10,
+                                           CA_TF_sum_QC_X_total_value_top10,
+                                           CA_TF_sum_SK_X_total_value_top10,
+                                           CA_TF_sum_YT_X_total_value_top10)
+ 
+ CA_TF_sum_provincial_list_X_top10_treemaps <- list()
+ 
+ # I then sequence loop the data into a treemap useable code.
+ 
+ for (i in seq_along(CA_TF_sum_provincial_list_X_top10)){
+   province <- names(CA_TF_sum_provincial_list_X_top10)[i]
+   }
+
+ 
+```
+
+### Trade and Canadian Supply Chains
+
+Trade is the lifeblood of the Canadian economy, shaping its interconnectedness both domestically and globally. Interprovincial trade forms a vital component of Canada's economic landscape, facilitating the movement of goods and services across provincial boundaries, fostering regional growth, and ensuring resource distribution. Moreover, Canada plays a significant role in global supply chains, leveraging its diverse range of industries, including natural resources, manufacturing, technology, and services, to contribute to the interconnected flow of goods and services worldwide.
+
+#### **Canadian Supply Chain Characteristics**
+
+Canada specializes in the early (upstream) production stages of the supply chains or global value chains. In general, Canada’s exports will be earlier in the value chain and closer to raw materials, while Canada’s imports will come from later in the value chain and be closer to final goods. This means that, in general, the Canadian economy is more susceptible to disruptions that happen in latter stages of supply chains, and is less susceptible to disruptions from the beginning stages of supply chains.
+
+##### *Upstream- and downstreamness*
+
+There has been rising  participation in global value chains (GVCs) in world trade systems and globalization today. Instead of countries trading final goods, we see firms better allocating resources to their most efficient uses, thus reducing costs and generating within-production specialization but at the expense of longer production times. Take the semiconductor industry: semiconductors have roughly seven steps in its supply chain, from silicon refinement to assembly and packaging, to integration of the chip into a final good, and finally consumption. This GVC process happens in multiple countries, with inputs being shipped around the world multiple times, and an average production time of ~100 days.
+
+![](/Users/usuari/Documents/Riipen YSS Supply Chain Project/GVC Semiconductors.png)
+
+In general GVCs production steps that happen closer to the final good are considered more downstream, while processes further from the final product (often starting with raw materials) are considered upstream. Mining iron ore for example is considered highly upstream but not downstream. Mining ore required little input but is demanded at the beginning by thousands of supply chains, such as a final good like cars. Conversely construction of a building is considered not upstream but highly downstream, due to the fact that thousands of inputs are required to construct a building, while the building itself is often the final good, thus ending the supply chain.
+
+![](/Users/usuari/Documents/Riipen YSS Supply Chain Project/CA upstream downstream industry types.png)
+
+Due to Canadian abundance of natural resources, Canada finds itself generally more upstream than downstream within global supply chains regardless of its trade partners. Since 1997, Canadian exports have moved to slightly earlier production stages (closer to raw materials) in the value chain, while Canada’s import positioning has stayed relatively constant.[^1]
+
+[^1]: Global Affairs Canada.[Position and Length of Canadian Supply Chains](https://www.international.gc.ca/trade-commerce/economist-economiste/supply-chain-chaine-approvisionnement.aspx?lang=eng).
+   
+
+The shift in exports to earlier stages occurred in the 2000’s due to a growing share of oil and gas extraction in exports and a diminishing share of auto vehicle manufacturing. The rise of China in global trade has compounded this trend, with Canada mostly exporting raw materials, in return for importing Chinese manufactured products such as electronics. 
+
+##### *Consequences*
+
+In general, Canadian exports are more upstream (outputs are further away from final goods) and less downstream (inputs are closer to value added) than Canadian imports. This is consistent with the trade flow maps ***Figures A-M*** below that suggest the notion that Canada specializes in producing goods in the earlier portion of the value chain while importing goods from the end of the value chain.
+
+This means that Canadian consumption may be more vulnerable to supply shocks as Canada imports many final goods, while Canadian exports are more vulnerable to demand shocks as Canada’s production happens mainly at the start of the value chain. There are some major industries that produce final goods and are more susceptible to supply shocks (such as the auto industry and manufacturing in general); but generally, most of Canada’s exports are in the earlier portions of supply chains and are more susceptible to demand shocks.
+
+#### **USMCA trade deal**
+
+The USMCA (United States-Mexico-Canada Agreement), defines the rules of trade between North America’s three countries. USMCA replaced NAFTA (North American Free Trade Agreement) and came into effect on July 1, 2020. Key areas in which the USMCA improved upon NAFTA begin with the inclusion of more modern aspects of trade that were not addressed in NAFTA, including digital trade, intellectual property, and labor and environmental standards. The USMCA introduces changes to the dispute resolution mechanism, allowing for more transparency and effectiveness in resolving trade disputes. 
+
+Vitally, the USMCA has been the mechanism of “friendshoring”, a ploy the US has implemented in its ongoing trade wars with China. Tensions with China threaten key parts of the global supply chain not only for the US but Canada as well. The supply chain bottlenecks and disruptions due to COVID, reinforced the dependency on China and how vulnerable North American supply chains were to reduced flow from China. Canada and the US have opted to “friendshore” averting manufacturing and supply chain flows away from China to geographically closer and geopolitically similar countries. This protects against supply chain disruptions due to pandemic or political reasons in the future, especially in sensitive industries such as semiconductors.
+
+A notable example of friendshoring has been in the automotive industry. Over time, NAFTA’s outdated rules of origin had allowed autos and auto parts with large amounts of non-North American content to receive preferential tariff treatment into the North American (NA) market – undermining the very benefits to NA manufacturing the agreement was intended to create.
+
+The USMCA includes autoindustry rules such as labor provisions and rules of origins, which now require a minimum of 75% of cars and light trucks’ parts to be manufactured in NA, and 70% of heavy trucks–both up from 62.5% within the NAFTA framework.[^2] Representative Automobile manufacturing particularly in Mexico has boomed as it replaces Chinese demand. Some argue that this deal can be seen as another form of a ‘trade barrier’ to globalized free trade flows, undoing the competition and lower prices that globalization provides. Undoubtedly, this deal makes the US, Canada, and especially Mexico better off with increased trade and higher wages in affected sectors.
+
+[^2]: Executive Office of the President. United States Trade [Agreement between the United States of America, the United Mexican States, and Canada](https://ustr.gov/trade-agreements/free-trade-agreements/united-states-mexico-canada-agreement/agreement-between)
+
+```{r USMCA Trade flows (US), echo=FALSE}
+
+USMCA_partner <- c("Canada", "Canada", "Canada", "Canada", "Canada", "Canada", "Canada", "Canada", "Mexico", "Mexico", "Mexico", "Mexico", "Mexico", "Mexico", "Mexico", "Mexico")
+
+USMCA_year <- c(2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023)
+
+#in millions of dollars, *2020 COVID dip
+USMCA_X <- c(321679, 341307, 364515, 362298, 309696, 364501, 428569, 433443, 
+             261934, 276563, 299801, 289849, 235018, 307111, 362485, 365838)
+
+USMCA_IM <- c(314230, 338493, 360876, 363422, 306163, 398270, 490672, 480790,
+              323955, 343969, 378382, 393625, 346162, 418632, 501545, 528118)
+
+US_CA_M_trade_data_USCensus_2016_2023 <- data.frame(Partner = USMCA_partner, Year = USMCA_year, Export = USMCA_X, Import = USMCA_IM)
+
+US_CA_M_trade_data_USCensus_2016_2023 <- US_CA_M_trade_data_USCensus_2016_2023 %>%
+  mutate(total_trade = Export + Import)
+
+
+# Filter data for Canada and Mexico
+Canada_data <- US_CA_M_trade_data_USCensus_2016_2023 %>%
+  filter(Partner == "Canada")
+Mexico_data <- US_CA_M_trade_data_USCensus_2016_2023 %>%
+  filter(Partner == "Mexico")
+
+# Plot all lines on the same ggplot
+ggplot() +
+  geom_line(data = Canada_data, aes(x = Year, y = Export, color = "Exports to Canada", linetype = "Exports to Canada")) +
+  geom_line(data = Canada_data, aes(x = Year, y = Import, color = "Imports from Canada", linetype = "Imports from Canada")) +
+  geom_line(data = Mexico_data, aes(x = Year, y = Export, color = "Exports to Mexico", linetype = "Exports to Mexico")) +
+  geom_line(data = Mexico_data, aes(x = Year, y = Import, color = "Imports from Mexico", linetype = "Imports from Mexico")) +
+  geom_line(data = Canada_data, aes(x = Year, y = total_trade, color = "Total Trade Canada", linetype = "Total Trade Canada")) +
+  geom_line(data = Mexico_data, aes(x = Year, y = total_trade, color = "Total Trade Mexico", linetype = "Total Trade Mexico")) +
+  labs(title = "US Trade in goods and services with USMCA partners, 2016-2023",
+       x = "",
+       y = "Dollars ($USD)",
+       color = "Trade Type",
+       linetype = "Trade Type") +
+  theme_minimal() +
+  scale_color_manual(values = c("Exports to Canada" = "darkred", 
+                                "Imports from Canada" = "darkred", 
+                                "Total Trade Canada" = "darkred",
+                                "Exports to Mexico" = "limegreen",
+                                "Imports from Mexico" = "limegreen",
+                                "Total Trade Mexico" = "limegreen")) +
+  scale_linetype_manual(values = c("Exports to Canada" = "dotted",
+                                   "Imports from Canada" = "dashed",
+                                   "Exports to Mexico" = "dotted",
+                                   "Imports from Mexico" = "dashed",
+                                   "Total Trade Canada" = "solid",
+                                   "Total Trade Mexico" = "solid")) +
+  scale_y_continuous(labels = scales::comma_format(scale = 1e-3, suffix = "M"), breaks = seq(0, 800000, by = 200000)) +
+  theme(axis.text.y = element_text(size = 8))
+
+
+```
+
+##### *Interprovincial and international exports*
+
+***Figures A-M*** Represent top exports by dollar amount in millions of dollars. The Western and prairie provinces have significant exports in areas like mineral fuels, transportation, grains, and wood products; Metal ores, critical minerals dominate Northern territory exports, and to a lesser extent transportation; In Ontario and Quebec, exports are characterized by a diverse makeup of transportation equipment, primary metallic products, wholesale, chemicals and food and non-alcoholic beverages; The Maritime provinces have strong exports in areas like food and non-alcoholic beverages, refined petroleum, plastics, and transportation. In Canada overall, consistent top interprovincial and international exports from coast to coast include transportation, services, energy, metals and minerals, and foodstuffs. 
+
+This data is in line with Canada’s general upstream trade trends in multiple sectors.
+
+
+```{r Alberta Trade Flows, echo=FALSE, warning=FALSE}
+CA_TF_sum_AB_X_total_value_top10$product <- c("Administration, support, and waste management services","Chemicals","Food and non-alcoholic beverages","Grains and other crops","Mineral fuels","Mining/Oil/Gas support services","Professional services (less software and R&D)","Refined petroleum (less petrochemicals)","Transportation","Wholesale commissions")
+ 
+
+   Treemap_AB <- 
+   treemap(CA_TF_sum_AB_X_total_value_top10, 
+           index=c("product"), 
+           vSize="total_export_value",
+           title=paste("Alberta Top Exports",
+           "\nInterprovincial and International, 2010-2020"), 
+           palette="BuGn",
+           fontsize.labels = c(10,10),
+           fontsize.title = c(10))
+   
+library(networkD3)
+# Create nodes dataframe
+nodes_AB <- data.frame(name = unique(c(CA_TF_sum_AB_X_total_value_top10$product, "Alberta")))
+
+# Create links dataframe
+links_AB <- data.frame(
+  source = rep(which(nodes_AB$name == "Alberta") - 1, nrow(CA_TF_sum_AB_X_total_value_top10)),  # Source from "Alberta"
+  target = match(CA_TF_sum_AB_X_total_value_top10$product, nodes_AB$name) - 1,  # Subtract 1 to match node indices
+  value = CA_TF_sum_AB_X_total_value_top10$total_export_value)
+
+# Create Sankey diagram
+sankeyNetwork(
+  Links = links_AB,
+  Nodes = nodes_AB,
+  Source = "source",
+  Target = "target",
+  Value = "value",
+  NodeID = "name",
+  units = "Millions of Dollars",
+  fontSize = 12,
+  nodeWidth = 30,
+  iterations = 0)
+```
+
+
+```{r British Columbia Trade Flows, echo=FALSE}
+CA_TF_sum_BC_X_total_value_top10$product <- c("Accommodation and food services", "Administration, support, and waste management services", "Food and non-alcoholic beverages", "Mineral fuels", "Primary metallic products", "Professional services (less software and R&D)", "Transportation", "Wholesale commissions","Wood products", "Wood pulp and paper products" )
+
+Treemap_BC <- 
+   treemap(CA_TF_sum_BC_X_total_value_top10, 
+           index = c("product"), 
+           vSize = "total_export_value",
+           title = paste("\nBritish Columbia Top Exports",
+                         "\nInterprovincial and International, 2010-2020"), 
+           palette = "Blues",
+           fontsize.labels = c(10,10),
+           fontsize.title = c(10))
+
+#Sankey
+nodes_BC <- data.frame(name = unique(c(CA_TF_sum_BC_X_total_value_top10$product, "British Columbia")))
+
+links_BC <- data.frame(
+  source = rep(which(nodes_BC$name == "British Columbia") - 1, nrow(CA_TF_sum_BC_X_total_value_top10)),
+  target = match(CA_TF_sum_BC_X_total_value_top10$product, nodes_BC$name) - 1,
+  value = CA_TF_sum_BC_X_total_value_top10$total_export_value)
+
+sankeyNetwork(
+  Links = links_BC,
+  Nodes = nodes_BC,
+  Source = "source",
+  Target = "target",
+  Value = "value",
+  NodeID = "name",
+  units = "Millions of Dollars",
+  fontSize = 12,
+  nodeWidth = 30,
+  iterations = 0)
+
+
+```
+
+
+```{r Manitoba Trade Flows, echo=FALSE}
+CA_TF_sum_MB_X_total_value_top10$product <- c("Food and non-alcoholic beverages", "Grains and other crops", "Industrial machinery", "Live animals","Mineral fuels", "Other finance and insurance", "Primary metallic products", "Transportation", "Transportation equipment", "Wholesale and commissions")
+
+Treemap_MB <- 
+   treemap(CA_TF_sum_MB_X_total_value_top10, 
+           index = c("product"), 
+           vSize = "total_export_value",
+           title = paste("\nManitoba Top Exports",
+                         "\nInterprovincial and International, 2010-2020"), 
+           palette = "Greens",
+           fontsize.labels = c(10,10),
+           fontsize.title = c(10))
+
+#Sankey
+nodes_MB <- data.frame(name = unique(c(CA_TF_sum_MB_X_total_value_top10$product, "Manitoba")))
+
+links_MB <- data.frame(
+  source = rep(which(nodes_MB$name == "Manitoba") - 1, nrow(CA_TF_sum_MB_X_total_value_top10)),
+  target = match(CA_TF_sum_MB_X_total_value_top10$product, nodes_MB$name) - 1,
+  value = CA_TF_sum_MB_X_total_value_top10$total_export_value)
+
+sankeyNetwork(
+  Links = links_MB,
+  Nodes = nodes_MB,
+  Source = "source",
+  Target = "target",
+  Value = "value",
+  NodeID = "name",
+  units = "Millions of Dollars",
+  fontSize = 12,
+  nodeWidth = 30,
+  iterations = 0)
+```
+
+
+```{r New Brunswick Trade Flows, echo=FALSE}
+CA_TF_sum_NB_X_total_value_top10$product <- c("Accommodation and food services", "Administration, support, and waste management services", "Fish and seafood products", "Food and non-alcoholic beverages", "Primary metallic products", "Refined petroleum (less petrochemicals)", "Transportation", "Wholesale and commissions", "Wood products", "Wood pulp and paper products")
+
+Treemap_NB <- 
+   treemap(CA_TF_sum_NB_X_total_value_top10, 
+           index = c("product"), 
+           vSize = "total_export_value",
+           title = paste("\nNew Brunswick Top Exports",
+                         "\nInterprovincial and International, 2010-2020"), 
+           palette = "Purples",
+           fontsize.labels = c(08),
+           fontsize.title = c(10))
+
+#Sankey
+nodes_NB <- data.frame(name = unique(c(CA_TF_sum_NB_X_total_value_top10$product, "New Brunswick")))
+
+links_NB <- data.frame(
+  source = rep(which(nodes_NB$name == "New Brunswick") - 1, nrow(CA_TF_sum_NB_X_total_value_top10)),
+  target = match(CA_TF_sum_NB_X_total_value_top10$product, nodes_NB$name) - 1,
+  value = CA_TF_sum_NB_X_total_value_top10$total_export_value)
+
+sankeyNetwork(
+  Links = links_NB,
+  Nodes = nodes_NB,
+  Source = "source",
+  Target = "target",
+  Value = "value",
+  NodeID = "name",
+  units = "Millions of Dollars",
+  fontSize = 12,
+  nodeWidth = 30,
+  iterations = 0)
+```
+
+
+```{r Newfoundland Trade Flows, echo=FALSE}
+CA_TF_sum_NL_X_total_value_top10$product <- c("Accommodation and food services", "Fish and seafood products", "Food and non-alcoholic beverages", "Metal ores and concentrates", "Mineral fuels", "Professional services (less software and R&D)", "Refined petroleum (less petrochemicals)", "Telecoms & broadcasting", "Transportation", "Wholesale and commissions")
+
+Treemap_NL <- 
+   treemap(CA_TF_sum_NL_X_total_value_top10, 
+           index = c("product"), 
+           vSize = "total_export_value",
+           title = paste("\nNewfoundland Top Exports",
+                         "\nInterprovincial and International, 2010-2020"), 
+           palette = "Purples",
+           fontsize.title = c(10))
+
+#Sankey
+nodes_NL <- data.frame(name = unique(c(CA_TF_sum_NL_X_total_value_top10$product, "Newfoundland")))
+
+links_NL <- data.frame(
+  source = rep(which(nodes_NL$name == "Newfoundland") - 1, nrow(CA_TF_sum_NL_X_total_value_top10)),
+  target = match(CA_TF_sum_NL_X_total_value_top10$product, nodes_NL$name) - 1,
+  value = CA_TF_sum_NL_X_total_value_top10$total_export_value)
+
+sankeyNetwork(
+  Links = links_NL,
+  Nodes = nodes_NL,
+  Source = "source",
+  Target = "target",
+  Value = "value",
+  NodeID = "name",
+  units = "Millions of Dollars",
+  fontSize = 12,
+  nodeWidth = 30,
+  iterations = 0)
+```
+
+
+```{r Nova Scotia Trade Flows, echo=FALSE}
+CA_TF_sum_NS_X_total_value_top10$product <- c("Accommodation and food services", "Administration, support, and waste management services", "Fish and seafood products", "Food and non-alcoholic beverages", "Plastics / Rubber", "Refined petroleum (less petrochemicals)", "Transportation", "Transportation equipment", "Wholesale commissions", "Wood pulp and paper products" )
+
+Treemap_NS <- 
+   treemap(CA_TF_sum_NS_X_total_value_top10, 
+           index = c("product"), 
+           vSize = "total_export_value",
+           title = paste("\nNova Scotia Top Exports",
+                         "\nInterprovincial and International, 2010-2020"), 
+           palette = "Purples",
+           fontsize.labels = c(10,10),
+           fontsize.title = c(10))
+
+#Sankey
+nodes_NS <- data.frame(name = unique(c(CA_TF_sum_NS_X_total_value_top10$product, "Nova Scotia")))
+
+links_NS <- data.frame(
+  source = rep(which(nodes_NS$name == "Nova Scotia") - 1, nrow(CA_TF_sum_NS_X_total_value_top10)),
+  target = match(CA_TF_sum_NS_X_total_value_top10$product, nodes_NS$name) - 1,
+  value = CA_TF_sum_NS_X_total_value_top10$total_export_value)
+
+sankeyNetwork(
+  Links = links_NS,
+  Nodes = nodes_NS,
+  Source = "source",
+  Target = "target",
+  Value = "value",
+  NodeID = "name",
+  units = "Millions of Dollars",
+  fontSize = 12,
+  nodeWidth = 30,
+  iterations = 0)
+```
+
+
+```{r Northwest Territories Trade Flows, echo=FALSE}
+CA_TF_sum_NT_X_total_value_top10$product <- c("Accommodation and food services", "Administration, support, and waste management services", "Metal ores and concentrates", "Mineral fuels", "Non-metallic minerals", "Professional services (less software and R&D)", "Retail", "Telecoms & broadcasting", "Transportation", "Wholesale and commissions")
+
+Treemap_NT <- 
+   treemap(CA_TF_sum_NT_X_total_value_top10, 
+           index = c("product"), 
+           vSize = "total_export_value",
+           title = paste("\nNorthwest Territories Top Exports",
+                         "\nInterprovincial and International, 2010-2020"), 
+           palette = "PuBu",
+           fontsize.labels = c(10,10),
+           fontsize.title = c(10))
+
+#Sankey
+nodes_NT <- data.frame(name = unique(c(CA_TF_sum_NT_X_total_value_top10$product, "North West Territories")))
+
+links_NT <- data.frame(
+  source = rep(which(nodes_NT$name == "North West Territories") - 1, nrow(CA_TF_sum_NT_X_total_value_top10)),
+  target = match(CA_TF_sum_NT_X_total_value_top10$product, nodes_NT$name) - 1,
+  value = CA_TF_sum_NT_X_total_value_top10$total_export_value)
+
+sankeyNetwork(
+  Links = links_NT,
+  Nodes = nodes_NT,
+  Source = "source",
+  Target = "target",
+  Value = "value",
+  NodeID = "name",
+  units = "Millions of Dollars",
+  fontSize = 12,
+  nodeWidth = 30,
+  iterations = 0)
+```
+
+
+```{r Nunavut Trade Flows, echo=FALSE}
+CA_TF_sum_NU_X_total_value_top10$product <- c("Accommodation and food services", "Administration, support, and waste management services", "Fish and seafood products", "Metal ores and concentrates", "Professional services (less software and R&D)", "Real estate", "Retail", "Telecoms & broadcasting", "Transportation", "Wholesale commissions")
+
+Treemap_NU <- 
+   treemap(CA_TF_sum_NU_X_total_value_top10, 
+           index = c("product"), 
+           vSize = "total_export_value",
+           title = paste("\nNunavut Top Exports",
+                         "\nInterprovincial and International, 2010-2020"), 
+           palette = "PuBu",
+           fontsize.title = c(10))
+
+#Sankey
+nodes_NU <- data.frame(name = unique(c(CA_TF_sum_NU_X_total_value_top10$product, "Nunavut")))
+
+links_NU <- data.frame(
+  source = rep(which(nodes_NU$name == "Nunavut") - 1, nrow(CA_TF_sum_NU_X_total_value_top10)),
+  target = match(CA_TF_sum_NU_X_total_value_top10$product, nodes_NU$name) - 1,
+  value = CA_TF_sum_NU_X_total_value_top10$total_export_value)
+
+sankeyNetwork(
+  Links = links_NU,
+  Nodes = nodes_NU,
+  Source = "source",
+  Target = "target",
+  Value = "value",
+  NodeID = "name",
+  units = "Millions of Dollars",
+  fontSize = 12,
+  nodeWidth = 30,
+  iterations = 0)
+```
+
+
+```{r Ontario Trade Flows, echo=FALSE}
+CA_TF_sum_ON_X_total_value_top10$product <- c("Administration, support, and waste management services", "Chemical products", "Food and non-alcoholic beverages", "Motor vehicle parts", "Other finance and insurance", "Primary metallic products", "Professional services (less software and R&D)", "Transportation", "Transportation equipment", "Wholesale and commissions")
+
+Treemap_ON <- 
+   treemap(CA_TF_sum_ON_X_total_value_top10, 
+           index = c("product"), 
+           vSize = "total_export_value",
+           title = paste("\nOntario Top Exports",
+                         "\nInterprovincial and International, 2010-2020"), 
+           palette = "Reds",
+           fontsize.labels = c(10,10),
+           fontsize.title = c(10))
+
+#Sankey
+nodes_ON <- data.frame(name = unique(c(CA_TF_sum_ON_X_total_value_top10$product, "Ontario")))
+
+links_ON <- data.frame(
+  source = rep(which(nodes_ON$name == "Ontario") - 1, nrow(CA_TF_sum_ON_X_total_value_top10)),
+  target = match(CA_TF_sum_ON_X_total_value_top10$product, nodes_ON$name) - 1,
+  value = CA_TF_sum_ON_X_total_value_top10$total_export_value)
+
+sankeyNetwork(
+  Links = links_ON,
+  Nodes = nodes_ON,
+  Source = "source",
+  Target = "target",
+  Value = "value",
+  NodeID = "name",
+  units = "Millions of Dollars",
+  fontSize = 12,
+  nodeWidth = 30,
+  iterations = 0)
+```
+
+
+```{r Prince Edward Island Trade Flows, echo=FALSE}
+CA_TF_sum_PE_X_total_value_top10$product <- c("Accommodation and food services", "Administration, support, and waste management services", "Chemical products", "Fish and seafood products", "Food and non-alcoholic beverages", "Grains and other crops", "Other finance and insurance", "Professional services (less software and R&D)", "Transportation", "Wholesale commisstions")
+
+Treemap_PE <- 
+   treemap(CA_TF_sum_PE_X_total_value_top10, 
+           index = c("product"), 
+           vSize = "total_export_value",
+           title = paste("\nPrince Edward Island Top Exports",
+                         "\nInterprovincial and International, 2010-2020"), 
+           palette = "Purples",
+           fontsize.labels = c(10,10),
+           fontsize.title = c(10))
+#see formatting with/without font adjustments
+
+#Sankey
+nodes_PE <- data.frame(name = unique(c(CA_TF_sum_PE_X_total_value_top10$product, "Prince Edward Island")))
+
+links_PE <- data.frame(
+  source = rep(which(nodes_PE$name == "Prince Edward Island") - 1, nrow(CA_TF_sum_PE_X_total_value_top10)),
+  target = match(CA_TF_sum_PE_X_total_value_top10$product, nodes_PE$name) - 1,
+  value = CA_TF_sum_PE_X_total_value_top10$total_export_value)
+
+sankeyNetwork(
+  Links = links_PE,
+  Nodes = nodes_PE,
+  Source = "source",
+  Target = "target",
+  Value = "value",
+  NodeID = "name",
+  units = "Millions of Dollars",
+  fontSize = 12,
+  nodeWidth = 30,
+  iterations = 0)
+```
+
+
+```{r Quebec Trade Flows, echo=FALSE}
+CA_TF_sum_QC_X_total_value_top10$product <- c("Administration, support, and waste management services", "Chemical products", "Food and non-alcoholic beverages", "Metal ores and concentrates", "Primary metallic products", "Professional services (less software and R&D)", "Transportation", "Transportation equipment", "Wholesale commissions", "Wood pulp and paper products")
+
+Treemap_QC <- 
+   treemap(CA_TF_sum_QC_X_total_value_top10, 
+           index = c("product"), 
+           vSize = "total_export_value",
+           title = paste("\nQuebec Top Exports",
+                         "\nInterprovincial and International, 2010-2020"), 
+           palette = "Reds",
+           fontsize.labels = c(10,10),
+           fontsize.title = c(10))
+
+#Sankey
+nodes_QC <- data.frame(name = unique(c(CA_TF_sum_QC_X_total_value_top10$product, "Quebec")))
+
+links_QC <- data.frame(
+  source = rep(which(nodes_QC$name == "Quebec") - 1, nrow(CA_TF_sum_QC_X_total_value_top10)),
+  target = match(CA_TF_sum_QC_X_total_value_top10$product, nodes_QC$name) - 1,
+  value = CA_TF_sum_QC_X_total_value_top10$total_export_value)
+
+sankeyNetwork(
+  Links = links_QC,
+  Nodes = nodes_QC,
+  Source = "source",
+  Target = "target",
+  Value = "value",
+  NodeID = "name",
+  units = "Millions of Dollars",
+  fontSize = 12,
+  nodeWidth = 30,
+  iterations = 0)
+```
+
+
+```{r Saskatchewan Trade Flows, echo=FALSE}
+CA_TF_sum_SK_X_total_value_top10$product <- c("Food and non-alcoholic beverages", "Grains and other crop products", "Live animals", "Metal ores and concentrates", "Mineral fuels", "Non-metallic minerals", "Primary metallic products", "Refined petroleum (less petrochemicals)", "Transportation", "Wholesale commissions")
+
+Treemap_SK <- 
+   treemap(CA_TF_sum_SK_X_total_value_top10, 
+           index=c("product"), 
+           vSize="total_export_value",
+           title=paste("\nSaskatchewan Top Exports",
+           "\nInterprovincial and International, 2010-2020"), 
+           palette="Greens",
+           fontsize.labels = c(10,10),
+           fontsize.title = c(10))
+
+#Sankey
+nodes_SK <- data.frame(name = unique(c(CA_TF_sum_SK_X_total_value_top10$product, "Saskatchewan")))
+
+links_SK <- data.frame(
+  source = rep(which(nodes_SK$name == "Saskatchewan") - 1, nrow(CA_TF_sum_SK_X_total_value_top10)),
+  target = match(CA_TF_sum_SK_X_total_value_top10$product, nodes_SK$name) - 1,
+  value = CA_TF_sum_SK_X_total_value_top10$total_export_value)
+
+sankeyNetwork(
+  Links = links_SK,
+  Nodes = nodes_SK,
+  Source = "source",
+  Target = "target",
+  Value = "value",
+  NodeID = "name",
+  units = "Millions of Dollars",
+  fontSize = 12,
+  nodeWidth = 30,
+  iterations = 0)
+```
+
+
+```{r Yukon Trade Flows, echo=FALSE}
+CA_TF_sum_YT_X_total_value_top10$product <- c("Accommodation and food services", "Metal ores and concentrates", "Mining/Oil/Gas support services", "Other finance and insurance", "Professional services (less software and R&D)","Real estate", "Retail", "Telecoms & Broadcasting", "Transportation", "Wholesale commissions" )
+
+Treemap_YT <- 
+   treemap(CA_TF_sum_YT_X_total_value_top10, 
+           index=c("product"), 
+           vSize="total_export_value",
+           title=paste("\nYukon Top Exports",
+           "\nInterprovincial and International, 2010-2020"), 
+           palette="PuBu",
+           fontsize.labels = c(10,10),
+           fontsize.title = c(10))
+
+#Sankey
+nodes_YT <- data.frame(name = unique(c(CA_TF_sum_YT_X_total_value_top10$product, "Yukon")))
+
+links_YT <- data.frame(
+  source = rep(which(nodes_YT$name == "Yukon") - 1, nrow(CA_TF_sum_YT_X_total_value_top10)),
+  target = match(CA_TF_sum_YT_X_total_value_top10$product, nodes_YT$name) - 1,
+  value = CA_TF_sum_YT_X_total_value_top10$total_export_value)
+
+sankeyNetwork(
+  Links = links_YT,
+  Nodes = nodes_YT,
+  Source = "source",
+  Target = "target",
+  Value = "value",
+  NodeID = "name",
+  units = "Millions of Dollars",
+  fontSize = 12,
+  nodeWidth = 30,
+  iterations = 0)
+
+```
+
+### Transportation
+
+Transportation and its equipment are integral to Canadian supply chains, both as an input and as a product. Canada is the second-largest country in the world by land area, after Russia. It spans approximately 9.98 million square kilometers, and about 5,500 kilometers from its easternmost point in Newfoundland and Labrador to its westernmost point in British Columbia. 
+
+#### **Modes of transportation**
+
+Canadian transportation, therefore, and its efficacity to connect Canada and the world, directly affects Canadian welfare and GDP. Transportation and warehousing made up 4.2% of Canada’s total economy in 2023 (see figure GDP) and employed 5.1% of its workforce . Canadian modes of transport are encompassed broadly in four areas: air, marine, rail and road.[^3]
+
+##### *Air network*
+Canadian airspace, managed by NAV CANADA, is an expanse of roughly 18 million square kilometers and six time zones. In 2022, The Canada Flight and Water Aerodrome Supplements listed 2024 registered sites and military landings:[^4]
+      -	343 water aerodrome for float and ski planes;
+      -	427 heliports for helicopters;
+      -	1 254 land aerodromes for fixed-wing aircraft.
+
+With 1444 air carriers operating in Canada, Canada’s biggest airline Air Canada accounted for 51% of available seat kilometers in the domestic air market, operating an average of 959 flights a day on a fleet of 344 aircraft.[^5]  Westjet, Porter Airlines, Air Transat and Sunwing Airlines are other Canadian airlines operating both domestically and internationally. Since the COVID-19 pandemic, air traffic has picked up to pre-COVID levels, showing a relatively full recovery. 
+
+##### *Marine network*
+Canada maintains a historical actor in international shipping lanes, from its key supply line role in World War II until today. Canadian coastlines and ports allow domestic tonnage to flow but also as act as connector points between international destinations. Marine networks also play key roles in supplying more isolated northern and coastal communities with little to no viable road networks, as well as developing offshore resources.
+
+Canadian registered fleets carry around 99% of domestic tonnage, while also permitting foreign registered fleets to carry goods to and from international destinations through our hubs. Canadian ports also attract key supply chain routes into the US via our ports where they are then shipped by railway and trucking networks, creating Canadian value-added, revenue and job creation in international supply chains. 
+
+Canada boasts roughly 560 port facilities, 845 fishing harbors and 106 recreational harbors. The Canadian commercial fleet included over 200 cargo ships, dry bulk, and tankers, all with a required capacity of over 1000+ gross tonnage. Passenger fleets also play a key role in connecting communities and people. In 2022, 69 registered ferries and members of the Canadian Ferry Association, transported over 60 million passengers and more than 22 million vehicles.[^6]
+
+##### *Rail Network*
+The Canadian railway network consists of about 44 000 km of track, with ~50% owned by Canadian National (CN), ~30% by Canadian Pacific (CP), and ~20% by other owners. 
+
+Commercially, as of 2021 there are over 51 000 freight cars that operate on mainline and shortline railways. Shortline railways are frequently used to connect shipping routes to longer and mainline railway networks, ports, and terminals, moving an average of 34$ billion worth of freight a year.[^7] 
+
+Passenger rail networks provide tourist, commute and intercity transportation. Passenger rail is mostly nationalized through VIA Rail, a Government of Canada crown corporation. Most services are concentrated along the Québec-Windsor Corridor, with additional longer routes from Vancouver to Toronto and Montréal to Halifax. In 2022, VIA Rail ran an average of 328 weekly train departures and plans to invest into The High Frequency Rail Project, to connect Toronto, Peterborough, Ottawa, Montréal, Trois-Rivières and Québec City. Such projects aim to reduce pollution and increase regional growth and efficiency allow for short commute times. Passenger railway potential is extremely underutilized and pales in comparison to rail networks in Europe and Asia. More projects like the High Frequency Rail Project that connect Canada in a quicker and greener way should be prioritized.
+
+[^3]: Statistics Canada. [Statistics Canada. Table 14-10-0023-01  Labour force characteristics by industry, annual (x 1,000)]()
+
+[^4]: Transport Canada. [Transportation in Canada 2022](https://tc.canada.ca/en/corporate-services/transparency/corporate-management-reporting/transportation-canada-annual-reports/transportation-canada-2022)
+
+[^5]: Transport Canada. [*Transportation in Canada 2022*]()
+
+[^6]: Transport Canada. [*Transportation in Canada 2022*]()
+
+[^7]: Transport Canada. [*Transportation in Canada 2022*]()
+
+```{r StatsCan - Gross domestic product (GDP) at basic prices, by industry, annual average (x 1,000,000) 2023, Industries > 1% of GDP, echo=FALSE, warning=FALSE, message=FALSE}
+
+CA_pct_GPD_2023 <- read.csv("/Users/usuari/Documents/Riipen YSS Supply Chain Project/StatsCan - Gross domestic product (GDP) at basic prices, by industry, annual average (x 1,000,000) 2023.csv")
+
+CA_pct_GDP_2023 <- CA_pct_GPD_2023 %>%
+  select(REF_DATE, North.American.Industry.Classification.System..NAICS., VALUE) %>%
+  mutate(year = substr(REF_DATE, 1, 4), month = substr(REF_DATE, 6, 7)) %>%
+  filter(year == "2023" & month == "12") %>%
+  group_by(North.American.Industry.Classification.System..NAICS., year) %>%
+  summarise(value_Dec_2023 = sum(VALUE)) %>%
+  filter(year != "2024") %>%
+ filter(!str_detect(North.American.Industry.Classification.System..NAICS., "All industries|Public Sector|Business sector industries|Cannabis sector|Content and media sector|Durable manufacturing industries|Energy sector|Goods-producing industries|Industrial production|Information and communication technology sector|Non-business sector industries|Non-durable manufacturing industries|Service-producing industries"))
+
+CA_pct_GDP_2023 <- CA_pct_GDP_2023 %>%
+  mutate(percentage_gdp = value_Dec_2023 / 2204337 * 100)
+
+# 2204337 (*1000000) = Total GDP all industries in CA_pct_GDP_2023 as of DEC/2023 (year end)
+## Above I had to adjust the data as there were anomalies, I found that I was double counting sectors due to [Tn] classifications that used sector calculations like public sector, business and non-business sector etc.
+
+#CA_total_GDP_2023 <- sum(CA_pct_GDP_2023_select$value_Dec_2023)
+
+# Filter industries with contribution > 2% of total value
+CA_pct_GDP_2023_select <- CA_pct_GDP_2023 %>%
+  mutate(percentage = value_Dec_2023 / 2204337 
+ * 100) %>%
+  filter(percentage > 2)
+
+total_all <- sum(CA_pct_GDP_2023$percentage_gdp)
+
+total_above_2_percent <- sum(CA_pct_GDP_2023_select$percentage)
+
+other_percentage <- total_all - total_above_2_percent
+
+# Create a new row for "other industries" with the calculated percentage
+other_row <- data.frame(Industry = "Other industries", percentage = other_percentage)
+
+# Add the new row to the dataset
+CA_pct_GDP_2023_select <- rbind(CA_pct_GDP_2023_select, other_row)
+
+CA_pct_GDP_2023_select$Industry <- c("Accommodation and food services", "Administration and management", "Construction", "Educational services", "Finance and insurance", "Health care", "Information and cultural industries", "Other services", "Manufacturing", "Mining/quarrying/oil/gas", "Professional services", "Public administration", "Real estate", "Retail trade", "**Transportation and warehousing", "Wholesale trade", "Other industries")
+
+ggplot(CA_pct_GDP_2023_select, aes(x = reorder(Industry, -percentage), y = percentage, fill = percentage)) +
+  geom_bar(stat = "identity") +
+  geom_text(aes(label = paste0(round(percentage, 1), "%")), hjust = 2, size = 2.5, color = "black") +
+  scale_fill_gradient(low = "grey", high = "#FF3300") +
+  labs(x = "", y = "% of Canadian GDP (2023)", title = "Industry makeup of Canadian economy (GDP), 2023 (%)") +
+  theme_minimal() +
+  coord_flip() +
+  guides(fill=FALSE)
+
+```
+Road Network
+Trucking remains the dominant mode of transportation, making up nearly a quarter of the transportation and warehousing sector.***Figure III*** Supply chains therefore rely heavily on truck drivers and trucking as a mode of distribution, as represented by its proportion both in the national workforce and overall GDP. 
+
+```{r CA Transportation and Warehousing sector distribution, echo=FALSE, warning=FALSE, message=FALSE}
+`Gross.domestic.product.(GDP).at.basic.prices,.by.industry,.monthly.(x.1,000,000).2023.Transportation.and.Warehousing.detailed` <- read.csv("/Users/usuari/Documents/Riipen YSS Supply Chain Project/Gross domestic product (GDP) at basic prices, by industry, monthly (x 1,000,000) 2023 Transportation and Warehousing detailed.csv")
+
+CA_GDP_2023_Transportation_detailed <- `Gross.domestic.product.(GDP).at.basic.prices,.by.industry,.monthly.(x.1,000,000).2023.Transportation.and.Warehousing.detailed` %>%
+  select(REF_DATE, North.American.Industry.Classification.System..NAICS., VALUE) %>%
+  mutate(year = substr(REF_DATE, 1, 4)) %>%
+  group_by(North.American.Industry.Classification.System..NAICS., year) %>%
+  summarise(annual_value = sum(VALUE)) %>%
+  filter(year != "2024") %>%
+ filter(!str_detect(North.American.Industry.Classification.System..NAICS., "Transportation and warehousing"))
+  
+CA_total_GDP_2023_Transportation_detailed <- sum(CA_GDP_2023_Transportation_detailed$annual_value)
+
+#Here I filter each transportation area and its percentage of transportation
+CA_pct_GDP_2023_Transportation_detailed <- CA_GDP_2023_Transportation_detailed %>%
+  mutate(percentage = annual_value / CA_total_GDP_2023_Transportation_detailed * 100)
+
+CA_pct_GDP_2023_Transportation_detailed$Subsector <- c("Air transportation",
+"Pipeline transportation", "Postal service, couriers and messengers", "Rail transportation",
+"Support activities for transportation", 
+"Transit, ground passenger, scenic and sightseeing transportation", "Truck transportation***", "Warehousing and storage", "Water transportation")
+
+ggplot(CA_pct_GDP_2023_Transportation_detailed, aes(x = "", y = percentage, fill = Subsector)) +
+  geom_bar(stat = "identity", width = 1) +
+  coord_polar("y", start = 0) +
+  scale_fill_brewer(palette = "PuBu") +  # You can change the palette if needed
+  labs(title = "Distribution of Transportation and Warehousing sector (4.2% of Canada's total GDP), 2023 (%)",
+       fill = "") +
+  theme_void() +
+  geom_text(aes(label = paste0(sprintf("%.1f", percentage), "%")), position = position_stack(vjust = 0.5), size = 2.5)
+
+ggplot(CA_pct_GDP_2023_Transportation_detailed, aes(x = "", y = percentage, fill = Subsector)) +
+  geom_bar(stat = "identity", width = 0.6, color = "white") +
+  geom_rect(aes(xmin = -0.1, xmax = 0.1, ymin = -0.1, ymax = 0.1), fill = "white") +  # Add a white rectangle for the hollow center
+  scale_fill_brewer(palette = "Pastel1") +  # Change the color palette if needed
+  coord_polar(theta = "y") +
+  geom_text(aes(label = paste0(round(percentage, 1), "%")), position = position_stack(vjust = 0.5), size = 2.5) +
+  theme_void() +
+  theme(legend.position = "right") +
+  labs(title = "Distribution of Transportation and Warehousing sector (4.2% of Canada's total GDP), 2023 (%)")
+
+```
+
+Road transport is important for interprovincial trade, US-trade, and international trade from road to port and vice versa. The US remains Canada’s most important trade partner, and trucking the most favorable mode of transportation, with over 50% of Canada-US freight trade transported by truck.***Figure IV*** Machinery and electrical equipment was the most traded commodity by truck at 17.4% of all exports to the US and Mexico, according to Transport Canada.[^8]  Other manufactured and miscellaneous goods, automobiles and transport equipment, agricultural and food products, and chemicals/plastic/rubber products, all accounted for significant shares of over 10% of exports transported by truck. Imports by truck were dominated by machinery and electrical equipment with 30.2% of truck imports from the US and Mexico.[^9] Chemicals, automobiles, other manufactured goods and agriculture hold significant shares of over 10% in imports as well.
+
+[^8]: Transport Canada. [Table RO4: Canadian International Trade Value Shipped by Trucks, by Commodity Groups, 2019–2020 – Total Exports by trucks](https://tc.canada.ca/sites/default/files/2021-06/transportation_in_canada_statistical_addendum.pdf#page=105) p. 100.
+
+[^9]: Transport Canada. [Table RO4: Canadian International Trade Value Shipped by Trucks, by Commodity Groups, 2019–2020 – Total Imports by trucks]() p. 100.
+
+```{r CA-US Freight trade, echo=FALSE, message=FALSE, warning=FALSE}
+Modes <- c("Air", "Vessel", "Rail", "Pipeline", "Truck")
+Value <- c(37.5, 43.5, 118.8, 134.4, 412)
+Percentage <- c(5.0, 6.0, 16.0, 18.0, 55.0)
+US_CA_freight_mode_BTS <- data.frame(Modes = Modes, Value = Value, Percentage = Percentage)
+
+ggplot(US_CA_freight_mode_BTS, aes(x = "", y = Percentage, fill = Modes)) +
+  geom_bar(stat = "identity", width = 0.6, color = "white") +
+  geom_rect(aes(xmin = -0.1, xmax = 0.1, ymin = -0.1, ymax = 0.1), fill = "white") +  # Add a white rectangle for the hollow center
+  geom_text(aes(label = paste0(Modes, "\n ", "$", Value, "\n", round(Percentage, 1), "%")), position = position_stack(vjust = 0.5), hjust = 0.5, size = 3) +
+  scale_fill_brewer(palette = "Pastel1") +  # Change the color palette if needed
+  coord_polar(theta = "y") +
+  theme_void() +
+  theme(legend.position = "none") +
+  labs(title = "Canada-US Freight Trade by mode, 2022 ($Millions)")
+
+```
+
+#### **Transportation and the supply chain**
+
+Since the COVID pandemic, there seems to be a permanent uptick in the demand for consumer goods over consumer services, when many services were unavailable. This has benefited all modes of transportation with higher good demand, but has also led to higher levels of congestion at West Coast ports, inland railyards, and warehouses.[^10]  While demand has increased, the congestion and supply chain disruptions stay persistent. 
+
+[^10]: Transport Canada. [*Transportation in Canada 2020*]()
+
+##### *Container and grain transport times*
+
+Container and grain supply chains are two key areas of the Canadian economy, measuring their transport times give insight into the level of recovery in key economic areas.
+
+The average end-to-end transit time to import a container from Shanghai to Toronto via West Coast ports was 39.9 days in 2022, above the 3-year average of 30.0 days.[^11]  Transit time peaked in January 2022, averaging 47.0 days when transiting via the Port of Vancouver and 49.7 days via the Port of Prince Rupert.***Figure V***
+
+On Canada’s East Coast, container end-to-end transit time from Antwerp to Toronto averaged 24.2 days in 2022, 5 days above the 3-year average of 19.6 days. This increase was largely a result of high demand, uncertainty, and significant congestion at intermodal yards in Central Canada hindering the ability to move containers off port terminals to transit inland.***Figure V***
+
+Container freight rates on the West Coast saw the largest decrease in 2022, hovering close to pre-pandemic levels at the end of 2022. Container freight rates on the East Coast have been decreasing throughout the year but remained up to three times higher than pre-COVID levels on some shipping lanes at the end of 2022, due to a higher demand for East Coast ports.
+
+![](/Users/usuari/Documents/Riipen YSS Supply Chain Project/CA Container supply chain times 2016-2022.png)
+
+
+The Western Canada’s grain harvest was 73.7 million tonnes for the 2022-23 crop year, 50% more than the previous year when drought and bad weather conditions led to a much smaller crop (49.2 million tonnes). Grain volumes transported in the system have also rebounded with rail shipments from the Prairies up 34.0% and exports from western ports up 51.0% for the 21 first weeks of the 2022-2023 crop year.
+
+The performance of the Western grain supply chain measured using the end-to-end transit time to ship grain from Saskatchewan to Asia through the Port of Vancouver has stayed relatively stable over the last couple of years, with a 2021 year-end peak of ~53 days.***Figure VI***
+
+End-to-end transit time for grain improved from Saskatchewan to Asia via the Port of Vancouver, averaging 37.9 days in 2022 for the grain going to China, below the 3-year average of 39.9 days. For the grain going to Japan, the 2022 end-to-end transit time averaged 33.2 days, slightly below the 3-year average of 34.8 days.***Figure VI***
+
+![](/Users/usuari/Documents/Riipen YSS Supply Chain Project/CA Grain supply chain times 2016-2022.png)
+[^11]: Transport Canada. [*Transportation in Canada 2020*]()
+
+### SME Statistics
+
+Small and medium sized enterprises, or SMEs, make up a significant share of the Canadian economy. (See SME figure 1) SMEs consist of small enterprises ranging from 1-99 employees, and medium enterprises ranging from 100-499. 
+
+
+```{r Canadian businesses by sector, echo=FALSE, warning=FALSE, message=FALSE}
+
+CA_business_by_sector_2022 <- data.frame(
+  business_type = c("1-4 employees", "5-9 employees", "10-19 employees", "20-49 employees", "50-99 employees", "Small enterprises 1-99 employees", "100-199 employees", "200-499 employees", "Medium enterprises 100-499 employees", "500 employees or more", "Total"),
+  goods_total = c(149686, 50443, 28731, 19873, 7444, 256177, 3619, 1853, 5472, 530,
+                  262179),
+  services_total = c(522916, 175341, 122428, 85321, 27844, 933850, 12022, 5901, 
+                     17923, 2598, 954371),
+  total = c(672602, 225784, 151159, 105194, 35288, 1190027, 15641, 7754, 23395, 
+            3128, 1216550))
+
+employee_order <- c("1-4 employees", "5-9 employees", "10-19 employees", "20-49 employees", "50-99 employees", "Small enterprises 1-99 employees", "100-199 employees", "200-499 employees", "500 employees or more", "Total")
+
+# Convert "Number_of_employees" to a factor with the desired order
+CA_business_by_sector_2022$business_type <- factor(CA_business_by_sector_2022$business_type, levels = employee_order)
+
+# Pivot the data without changing the order
+CA_business_by_sector_2022_long <- pivot_longer(CA_business_by_sector_2022, -business_type, names_to = "Sector", values_to = "Value") %>% filter(Sector != "total")
+
+library(tidyr)
+CA_business_by_sector_2022_filtered <- CA_business_by_sector_2022 %>%
+  filter(business_type != "Small enterprises 1-99 employees" & business_type != "Total")
+
+CA_business_by_sector_2022_filtered_long <- pivot_longer(CA_business_by_sector_2022_filtered, -business_type, names_to = "Sector", values_to = "Value")
+
+ggplot(CA_business_by_sector_2022_long, aes(x = business_type, y = Value, fill = Sector)) +
+  geom_bar(stat = "identity", position = "dodge") +
+  labs(title = "Businesses by Sector and Number of Employees, 2022",
+       x = "Number of Employees",
+       y = "Number of Businesses") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  scale_y_log10()
+
+ggplot(CA_business_by_sector_2022_long, aes(x = business_type, y = Value, fill = Sector)) +
+  geom_bar(stat = "identity") +
+  geom_text(aes(label = Value), position = position_stack(vjust = 0.5), size = 3) +  # Add labels within bars
+  labs(title = "Businesses by Sector and Number of Employees, 2022",
+       x = "Number of Employees",
+       y = "Number of Businesses") +
+  scale_fill_manual(values = c("goods_total" = "lightblue", "services_total" = "lightgreen")) +  # Set custom colors
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +  # Rotate x-axis labels for better readability
+  scale_y_log10()
+
+
+library(pander)
+
+# Display the dataframe as a visual table
+pander(CA_business_by_sector_2022)
+
+```
+
+```{r Canadian businesses by industry, echo=FALSE, message=FALSE, warning=FALSE}
+
+CA_business_by_industry_2022 <- data.frame(
+  Industry = c("Goods-Producing Sector", "Agriculture", 
+               "Mining/quarrying/oil/gas extraction", "Utilities", 
+               "Construction", "Manufacturing", "Services-Producing Sector", 
+               "Wholesale trade", "Retail trade", "Transportation and \nwarehousing",
+               "Information and cultural industries", "Finance and insurance", 
+               "Real estate", "Professional services", 
+               "Management of companies \nand enterprises", 
+               "Administrative support, \nwaste management \nand remediation services",
+               "Educational services", "Health care and social assistance", 
+               "Arts, entertainment and recreation", 
+               "Accommodation and food services", 
+               "Other services", 
+               "Public administration", "All Industries"),
+  Value_Small = c(256177, 48630, 6989, 1204, 151344, 48010, 
+                  933850, 52226, 131515, 71813, 17014, 38912, 
+                  58287, 153879, 5387, 50869, 13865, 128017, 
+                  17704, 80150, 107704, 6508, 1190027),
+  pct_Small = c(97.7, 99.3, 94.9, 89.3, 98.9, 93.2, 
+                97.8, 97.6, 97.4, 98.4, 96.9, 97.9, 
+                99.4, 98.9, 85.4, 96.7, 92.9, 97.3, 
+                96.6, 98.3, 99.4, 84.0, 97.8),
+  Value_Medium = c(5472, 335, 295, 108, 1520, 3214, 
+                    17923, 1208, 3423, 994, 455, 700, 
+                    346, 1471, 666, 1484, 586, 3089, 
+                    553, 1371, 590, 987, 23395),
+  pct_Medium = c(2.1, 0.7, 4.0, 8.0, 1.0, 6.2, 
+                  1.9, 2.3, 2.5, 1.4, 2.6, 1.8, 
+                  0.6, 0.9, 10.6, 2.8, 3.9, 2.3, 
+                  3.0, 1.7, 0.5, 12.7, 1.9),
+  Value_Large = c(530, 14, 83, 37, 97, 299, 
+                   2598, 79, 113, 153, 85, 151, 
+                   23, 182, 256, 230, 472, 452, 
+                   73, 49, 26, 254, 3128),
+  pct_Large = c(0.2, 0.0, 1.1, 2.7, 0.1, 0.6, 
+                 0.3, 0.1, 0.1, 0.2, 0.5, 0.4, 
+                 0.0, 0.1, 4.1, 0.4, 3.2, 0.3, 
+                 0.4, 0.1, 0.0, 3.3, 0.3))
+
+new_column_names <- c("Industry", "Value (S)", "%", "Value (M)", "%", "Value (L)", "%")
+
+names(CA_business_by_industry_2022) <- new_column_names
+colnames(CA_business_by_industry_2022) <- c("Industry", "Small \nenterprises \n1-99 \nemployees", "%", "Medium \nenterprises \n100-499 \nemployees", "%", "Large \nenterprises \n500+ \nemployees", "%")
+
+pandoc.table(CA_business_by_industry_2022, justify = "left", keep.line.breaks=TRUE)
+                     
+```
+
+
+```{r forecasting time series experiment, include=FALSE}
+
+library(forecast)
+
+# [A] First SARIMA model uses the historical Q4 YOY data from 2016-2022
+
+canadian_export_a <- c(80085, 88309, 89980, 90096, 83913, 100595)
+canadian_import_a <- c(81453, 87726, 88265, 91949, 83283, 110108)
+mexican_export_a <- c(66577, 71604, 74244, 69765, 64957, 79626)
+mexican_import_a <- c(82394, 89057, 95811, 96323, 98211, 111269)
+
+canadian_export_fit_a <- auto.arima(ts(canadian_export_a, frequency = 1))
+canadian_import_fit_a <- auto.arima(ts(canadian_import_a, frequency = 1))
+mexican_export_fit_a <- auto.arima(ts(mexican_export_a, frequency = 1))
+mexican_import_fit_a <- auto.arima(ts(mexican_import_a, frequency = 1))
+
+canadian_export_forecast_a <- forecast(canadian_export_fit_a, h = 1)
+canadian_import_forecast_a <- forecast(canadian_import_fit_a, h = 1)
+mexican_export_forecast_a <- forecast(mexican_export_fit_a, h = 1)
+mexican_import_forecast_a <- forecast(mexican_import_fit_a, h = 1)
+
+print(canadian_export_forecast_a)
+print(canadian_import_forecast_a)
+print(mexican_export_forecast_a)
+print(mexican_import_forecast_a)
+plot(canadian_export_forecast_a, main = "CA_Q4_X_forecast_a")
+
+# I now use the means as my forecasts
+```
+
+
+```{r forecasting time series experiment [B], include=FALSE}
+# [B] The second SARIMA model uses the data from 2023 Q1,Q2,Q3, to precict Q4
+
+# Load necessary libraries
+library(forecast)
+
+# Define the time series for Q1:3 2023 for Canada and Mexico exports and imports
+canada_export_q123 <- c(109160, 106865, 108423)
+canada_import_q123 <- c(122168, 116285, 118394)
+mexico_export_q123 <- c(93105, 87618, 93157)
+mexico_import_q123 <- c(132138, 129559, 132276)
+
+# Convert the data to time series objects
+ts_canada_export_q123 <- ts(canada_export_q123, start = c(2023, 1), frequency = 4)
+ts_canada_import_q123 <- ts(canada_import_q123, start = c(2023, 1), frequency = 4)
+ts_mexico_export_q123 <- ts(mexico_export_q123, start = c(2023, 1), frequency = 4)
+ts_mexico_import_q123 <- ts(mexico_import_q123, start = c(2023, 1), frequency = 4)
+
+# Fit SARIMA models to Q1:3 2023 data
+model_canada_export <- auto.arima(ts_canada_export_q123)
+model_canada_import <- auto.arima(ts_canada_import_q123)
+model_mexico_export <- auto.arima(ts_mexico_export_q123)
+model_mexico_import <- auto.arima(ts_mexico_import_q123)
+
+# Forecast Q4 2023 values
+forecast_canada_export <- forecast(model_canada_export, h = 1)
+forecast_canada_import <- forecast(model_canada_import, h = 1)
+forecast_mexico_export <- forecast(model_mexico_export, h = 1)
+forecast_mexico_import <- forecast(model_mexico_import, h = 1)
+
+# Print forecasted values
+print(forecast_canada_export)
+print(forecast_canada_import)
+print(forecast_mexico_export)
+print(forecast_mexico_import)
+
+plot(forecast_canada_export, main = "CA_Q4_X_forecast_b")
+plot(forecast_canada_import, main = "CA_Q4_IM_forecast_b")
+
+## To write in appendix. 2023 annual report comes out in June 2024, so the December 2023 report currently only has..
+
+###NVM found annual 2023 on January 2024 report
+
+```
+
+
+```{r, warning=FALSE, echo=FALSE, message=FALSE}
+
+Regions <- c("Canada", "Ontario", "Quebec", "British Columbia", "Alberta", "Saskatchewan", "Manitoba", "Nova Scotia", "New Brunswick", "Newfoundland & Labrador", "Prince Edward Island", "Territories", "Unknown", "International Sources")
+
+Percent_inputs <- c(82.6, 55.2, 30.3,	25.8,	20.6,	6.8, 5.7, 5.5, 4.9,	1.7, 1.6, 1.3, 9.4, 17.4)
+
+CSCB_source_inputs_origin <- data.frame(`Source_Regions` = Regions, `Percentage_Inputs` = Percent_inputs)
+
+CSCB_source_inputs_origin$Source_Regions <- factor(CSCB_source_inputs_origin$Source_Regions, levels = CSCB_source_inputs_origin$Source_Regions[order(-CSCB_source_inputs_origin$Percentage_Inputs)])
+
+CSCB_source_inputs_origin %>% ggplot(aes(x = Source_Regions, y = Percentage_Inputs)) + labs(title = "Region of source inputs",
+       x = NULL,
+       y = "Percent %",
+       fill = "Source_Regions") +
+  geom_bar(stat = "identity", fill = "indianred") + 
+  theme_minimal() + theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 8))
+```
+
