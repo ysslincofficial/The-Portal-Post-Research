@@ -1,6 +1,6 @@
 # Supply Chain and Regional Economic Reports
 
-This repository contains R Markdown analyses and rendered HTML reports by Caleb Clarke / Your Sweet Spot Life (YSS).
+This repository contains R Markdown analyses and rendered HTML reports by Caleb Clarke for Your Sweet Spot Life (YSS).
 
 ## Reports
 
@@ -19,7 +19,7 @@ Examines the effects of COVID-19 and geopolitical disruptions on Canadian supply
 - Small and medium-sized enterprise statistics
 - Trade forecasting and supply-chain indicators
 
-The report uses Statistics Canada data through `statcanR` and economic data through `rdbnomics`.
+The report downloads Statistics Canada tables using the `statcanR` client, including tables 18-10-0006-01, 12-10-0088-01, and 18-10-0266-01.
 
 ## Ocean Falls Development Report
 
@@ -30,7 +30,7 @@ Explores the economic history and redevelopment context of Ocean Falls, British 
 - Renewable energy and hydropower
 - Economic opportunities for the community
 
-The source report includes interactive visualizations powered by Shiny and Plotly.
+The report cites sources including Climate & Weather Canada, Boralex, BC Ferries, CBC, BC Hydro, and Wikipedia. Source citations identify where factual information was obtained; verify source-specific terms before reusing any separately reproduced material.
 
 ## Viewing the Reports
 
@@ -54,6 +54,8 @@ install.packages(c(
 ))
 ```
 
+The `statcanR` package is MIT-licensed. Its documentation states that Statistics Canada data is provided under the Statistics Canada Open Licence; retain the required source attribution when using that data. The `rdbnomics` R package is AGPL-3 licensed and is listed in the report setup, but no DBnomics data calls were found in the report source. These are external software packages, not bundled copies of their source code; each package remains under its own license.
+
 Render either report from R:
 
 ```r
@@ -63,17 +65,17 @@ rmarkdown::render("Ocean Falls economic development report.Rmd")
 
 ## Data and Reproducibility
 
-Some report data is retrieved dynamically from Statistics Canada and DBnomics. Network availability and upstream data revisions may affect rendered results. Inline code and narrative in the `.Rmd` sources document the calculations and data transformations.
+Some report data is retrieved dynamically from Statistics Canada. Network availability and upstream data revisions may affect rendered results. Inline code and narrative in the `.Rmd` sources document the calculations and data transformations. Preserve Statistics Canada source attribution and check the terms for any other data or material you reuse.
 
 ## Repository Files
 
 - `.Rmd` files: editable analysis sources
-- `.html` files: self-contained rendered reports
+- `.html` files: rendered reports
 
 ## Author
 
-Caleb Clarke — Your Sweet Spot Life (YSS)
+Analysis by Caleb Clarke — Your Sweet Spot Life (YSS)
 
-## License and source terms
+## License
 
-No repository-wide license has been declared for these reports. Do not assume that the analysis, text, or rendered reports may be reused or redistributed without permission from their rights holders. External datasets, packages, and other referenced material remain subject to their own terms. The MIT licenses for S.T.A.R.Tbox and Hydro Lodge do not apply to this repository.
+The original report text, analysis, source files, and rendered report materials in this repository are released under the [MIT License](LICENSE). The MIT license applies to original YSSL project materials; external datasets and software packages remain subject to their applicable terms. Statistics Canada data used here is identified by source table, and its attribution requirements must be retained when the data is reused.
