@@ -76,10 +76,13 @@ Some report data is retrieved dynamically from Statistics Canada. Network availa
 
 Analysis by Caleb Clarke — Your Sweet Spot Life (YSS)
 
-## Support this work
+## What support enables
 
-Support the development of YSSL projects through [GitHub Sponsors](https://github.com/sponsors/ysslincofficial).
+Support helps maintain and extend research into Canadian supply chains and regional economic development, including data analysis, report updates, and future investigation of local production opportunities. Methods and source references are documented for review and reproduction.
 
+We share what is working, what remains experimental, and what we are working toward.
+
+**[Sponsor YSSL on GitHub Sponsors](https://github.com/sponsors/ysslincofficial)** to support our company-level work. For partnership inquiries or other support arrangements, contact [hi@yoursweetspot.life](mailto:hi@yoursweetspot.life).
 ## License
 
 The original report text, analysis, source files, and rendered report materials in this repository are released under the [MIT License](LICENSE). The MIT license applies to original YSSL project materials; external datasets and software packages remain subject to their applicable terms. Statistics Canada data used here is identified by source table, and its attribution requirements must be retained when the data is reused.
