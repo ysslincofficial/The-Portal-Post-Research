@@ -14,8 +14,8 @@ The research is part of [The Portal Post](https://github.com/ysslincofficial/The
 
 ## Repository Contents
 The Portal Post ecosystem is organized across two related repositories, bringing together the narrative development and the broader project initiative:
-- **The Story Narrative:** [Repository](STORY-NARRATIVE-REPOSITORY-URL): story development and the creative work behind The Portal Post.
-- **The Portal Post:** [Repository](https://github.com/ysslincofficial/The-Portal-Post): the central project overview and README for the wider initiative.
+- **[Blakemoreham](https://github.com/ysslincofficial/The-Portal-Post-Blakemoreham-Portfolio):** story development and the creative work behind The Portal Post.
+- **[The Portal Post](https://github.com/ysslincofficial/The-Portal-Post):** the central project overview and README for the wider initiative.
 
 ## Development Status
 Both research reports are complete and available in rendered HTML and editable R Markdown formats. The Canadian overview examines national supply-chain conditions, trade and production indicators, while the Ocean Falls report focuses on local history, resources, infrastructure and economic opportunities.
