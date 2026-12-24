@@ -76,6 +76,10 @@ Some report data is retrieved dynamically from Statistics Canada. Network availa
 
 Analysis by Caleb Clarke — Your Sweet Spot Life (YSS)
 
+## Support this work
+
+Support the development of YSSL projects through [GitHub Sponsors](https://github.com/sponsors/ysslincofficial).
+
 ## License
 
 The original report text, analysis, source files, and rendered report materials in this repository are released under the [MIT License](LICENSE). The MIT license applies to original YSSL project materials; external datasets and software packages remain subject to their applicable terms. Statistics Canada data used here is identified by source table, and its attribution requirements must be retained when the data is reused.
