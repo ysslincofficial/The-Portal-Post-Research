@@ -1,6 +1,6 @@
 # Supply Chain and Regional Economic Reports
 
-This repository contains R Markdown analyses and rendered HTML reports by Caleb Clarke for Your Sweet Spot Life (YSS).
+This repository contains two R Markdown analyses and their rendered HTML reports by Caleb Clarke for Your Sweet Spot Life (YSS), contributing supply-chain and regional economic research to The Portal Post. It contains research reports, not a deployed data service.
 
 ## Reports
 
@@ -78,7 +78,7 @@ Analysis by Caleb Clarke — Your Sweet Spot Life (YSS)
 
 ## What support enables
 
-Support helps maintain and extend research into Canadian supply chains and regional economic development, including data analysis, report updates, and future investigation of local production opportunities. Methods and source references are documented for review and reproduction.
+Support helps maintain and extend the two documented research reports through data analysis, report updates, and further investigation of Canadian supply chains and regional economic development. Data availability and upstream revisions can affect reproducibility.
 
 We share what is working, what remains experimental, and what we are working toward.
 
